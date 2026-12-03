@@ -1,0 +1,209 @@
+// ============================================================================
+//  sensor.cpp  —  1 kHz AS5600 sampler with multi-turn unwrapping
+// ============================================================================
+//  Each tick (esp_timer, SAMPLE_RATE_HZ) the task:
+//    1. takes the timestamp (esp_timer, microseconds)
+//    2. reads the wall position = steps actually issued (FW-19)
+//    3. reads the AS5600 raw angle and unwraps it (FW-11)
+//    4. pushes one TelemetrySample to the comms task (FW-15)
+//  x in mm (FW-12) is computed by the comms task from the counts.
+// ============================================================================
+#include "sensor.h"
+
+#include "as5600.h"
+#include "config.h"
+#include "derived.h"
+#include "esp_timer.h"
+#include "motion.h"
+#include "pins.h"
+#include "shared.h"
+
+namespace {
+
+constexpr UBaseType_t SENSOR_TASK_PRIORITY = 20;  // below FastAccelStepper's task (24)
+constexpr uint32_t SENSOR_TASK_STACK = 4096;
+constexpr BaseType_t SENSOR_TASK_CORE = 1;        // same core as the step ISR (atomic x_cmd reads)
+
+// A gap between good reads longer than this could hide more than half a
+// sensor revolution at the cart's ~1.5 m/s peak speed (22 mm per half rev
+// -> ~15 ms), so flag it.
+constexpr int64_t SENSOR_GAP_LIMIT_US = 10000;
+constexpr int64_t MAGNET_POLL_US = 200000;      // magnet status poll (UI-5 shows it live)
+constexpr uint32_t LOST_AFTER_ERRORS = 50;      // consecutive failures -> SENSOR_NOT_FOUND
+constexpr int64_t REPROBE_INTERVAL_US = 1000000;
+
+AS5600 s_as5600;
+TaskHandle_t s_task = nullptr;
+esp_timer_handle_t s_timer = nullptr;
+
+bool s_present = false;
+uint16_t s_lastRaw = 0;
+int64_t s_unwrapped = 0;   // counts since boot (multi-turn)
+int64_t s_zeroOffset = 0;  // s_unwrapped value that corresponds to x = 0
+int64_t s_lastGoodUs = 0;
+uint32_t s_seq = 0;
+uint32_t s_consecutiveErrors = 0;
+
+void onSampleTimer(void*) {
+  if (s_task != nullptr) {
+    xTaskNotifyGive(s_task);
+  }
+}
+
+void setMagnetFlags(AS5600::Magnet m) {
+  flagAssign(Flag::MAG_NOT_DETECTED, m == AS5600::Magnet::NOT_DETECTED);
+  flagAssign(Flag::MAG_TOO_WEAK, m == AS5600::Magnet::TOO_WEAK);
+  flagAssign(Flag::MAG_TOO_STRONG, m == AS5600::Magnet::TOO_STRONG);
+}
+
+// Reads STATUS / AGC / MAGNITUDE; reports on change (or always at start-up, FW-14).
+void updateMagnet(bool reportAlways) {
+  uint8_t status = 0;
+  if (!s_as5600.readStatus(status)) {
+    g_i2cErrors.fetch_add(1);
+    return;
+  }
+  AS5600::Magnet m = AS5600::decodeMagnet(status);
+  uint8_t agc = 0;
+  uint16_t magnitude = 0;
+  s_as5600.readAgc(agc);
+  s_as5600.readMagnitude(magnitude);
+  g_magnetAgc = agc;
+  g_magnetMagnitude = magnitude;
+  setMagnetFlags(m);
+  uint8_t prev = g_magnetStatus.exchange((uint8_t)m);
+  if (reportAlways || prev != (uint8_t)m) {
+    postLine("EVT MAGNET status=%s agc=%u magnitude=%u", AS5600::magnetName(m), agc, magnitude);
+  }
+}
+
+void markSensorMissing() {
+  s_present = false;
+  flagSet(Flag::SENSOR_NOT_FOUND);
+  flagClear(Flag::MAGNET_MASK);
+  g_magnetStatus = (uint8_t)AS5600::Magnet::NO_SENSOR;
+  postLine("EVT MAGNET status=NO_SENSOR agc=0 magnitude=0");
+}
+
+// Configure filter (FW-10), report magnet (FW-14), seed the unwrapper.
+void configureSensor() {
+  uint16_t conf = 0;
+  bool verified = s_as5600.configure(conf);
+  postLine("EVT SENSOR conf=0x%04X filter=%s", conf,
+           verified ? "SF_2X_FASTEST,FTH_OFF,HYST_OFF,WD_OFF" : "VERIFY_FAILED");
+  updateMagnet(true);
+  uint16_t raw = 0;
+  if (s_as5600.readRawAngle(raw)) {
+    s_lastRaw = raw;  // continue unwrapping from here: no jump in x
+  }
+  s_present = true;
+  s_consecutiveErrors = 0;
+  flagClear(Flag::SENSOR_NOT_FOUND | Flag::SENSOR_READ_ERROR);
+}
+
+void sensorTask(void*) {
+  int64_t lastMagnetPollUs = 0;
+  int64_t lastReprobeUs = 0;
+  for (;;) {
+    // Each notification is one sample period. If more than one is pending we
+    // missed periods (e.g. a slow I2C timeout): skip their seq numbers so the
+    // host sees the gap instead of silently stretched timing.
+    const uint32_t periods = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (periods > 1) s_seq += periods - 1;
+
+    // FW-13: zero the cart position (any mode). Applied here so it never races
+    // with the unwrapper.
+    if (g_zeroSensorRequest.exchange(false)) {
+      s_zeroOffset = s_unwrapped;
+      postLine("EVT ZERO_SENSOR");
+    }
+
+    TelemetrySample s;
+    s.t_us = esp_timer_get_time();
+    s.motor_steps = motionCurrentSteps();  // FW-19: steps actually issued, same instant
+
+    uint16_t raw = 0;
+    if (s_present && s_as5600.readRawAngle(raw)) {
+      // FW-11: multi-turn unwrap. At 1 kHz the shaft turns far less than half a
+      // revolution between samples, so the shortest-path difference is correct.
+      int32_t d = (int32_t)raw - (int32_t)s_lastRaw;
+      if (d > AS5600_COUNTS_PER_REV / 2) {
+        d -= AS5600_COUNTS_PER_REV;
+      } else if (d < -AS5600_COUNTS_PER_REV / 2) {
+        d += AS5600_COUNTS_PER_REV;
+      }
+      s_unwrapped += d;
+      s_lastRaw = raw;
+      if (s_lastGoodUs != 0 && (s.t_us - s_lastGoodUs) > SENSOR_GAP_LIMIT_US) {
+        flagSet(Flag::SENSOR_GAP);
+      }
+      s_lastGoodUs = s.t_us;
+      s_consecutiveErrors = 0;
+      flagClear(Flag::SENSOR_READ_ERROR);
+    } else if (s_present) {
+      g_i2cErrors.fetch_add(1);
+      flagSet(Flag::SENSOR_READ_ERROR);
+      if (++s_consecutiveErrors >= LOST_AFTER_ERRORS) {
+        markSensorMissing();
+      }
+    } else if ((s.t_us - lastReprobeUs) >= REPROBE_INTERVAL_US) {
+      // Sensor missing: try again once per second (e.g. loose connector fixed).
+      lastReprobeUs = s.t_us;
+      uint8_t status;
+      if (s_as5600.readStatus(status)) {
+        postLine("# AS5600 found again - position continuity is not guaranteed (SENSOR_GAP set)");
+        configureSensor();
+        flagSet(Flag::SENSOR_GAP);
+      }
+    }
+
+    // FW-12: counts relative to the sensor zero, signed so +x matches the wall.
+    s.sensor_counts = (int32_t)((s_unwrapped - s_zeroOffset) * SENSOR_DIRECTION);
+    s.seq = s_seq++;
+    s.state = g_motionState.load();
+    s.enabled = g_driverEnabled.load() ? 1 : 0;
+    s.flags = g_flags.load();
+
+    if (xQueueSend(g_telemetryQueue, &s, 0) != pdTRUE) {
+      g_telemetryDrops.fetch_add(1);
+      flagSet(Flag::TELEMETRY_OVERFLOW);
+    }
+
+    // Magnet status for the UI (UI-5), polled slowly after the sample is out.
+    if (s_present && (s.t_us - lastMagnetPollUs) >= MAGNET_POLL_US) {
+      lastMagnetPollUs = s.t_us;
+      updateMagnet(false);
+    }
+  }
+}
+
+}  // namespace
+
+bool sensorInit() {
+  bool busOk = s_as5600.begin(Wire, PIN_SDA, PIN_SCL, I2C_CLOCK_HZ);
+  if (!busOk) {
+    markSensorMissing();
+    postLine("# AS5600 not responding on I2C (SDA=GPIO%d, SCL=GPIO%d). Check wiring and 3.3 V.",
+             PIN_SDA, PIN_SCL);
+    return false;
+  }
+  configureSensor();
+  return true;
+}
+
+void sensorStartTask() {
+  xTaskCreatePinnedToCore(sensorTask, "omtp_sensor", SENSOR_TASK_STACK, nullptr,
+                          SENSOR_TASK_PRIORITY, &s_task, SENSOR_TASK_CORE);
+
+  esp_timer_create_args_t args = {};
+  args.callback = &onSampleTimer;
+  args.arg = nullptr;
+  args.dispatch_method = ESP_TIMER_TASK;
+  args.name = "omtp_sample";
+  args.skip_unhandled_events = true;
+  if (esp_timer_create(&args, &s_timer) == ESP_OK) {
+    esp_timer_start_periodic(s_timer, SAMPLE_PERIOD_US);
+  } else {
+    postLine("EVT FAULT code=SAMPLE_TIMER_CREATE_FAILED");
+  }
+}

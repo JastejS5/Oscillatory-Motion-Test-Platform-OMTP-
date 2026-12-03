@@ -1,0 +1,8 @@
+# OMTP host UI (Python 3.10+)
+numpy>=1.24
+scipy>=1.10
+pyserial>=3.5
+PySide6>=6.5
+pyqtgraph>=0.13.3
+# tests
+pytest>=7
