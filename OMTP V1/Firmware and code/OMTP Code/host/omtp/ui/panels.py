@@ -12,6 +12,7 @@ from ..analysis import OscillatorModel
 from ..analysis.chirp_response import recommended_max_rate
 from ..analysis.sine_response import phase_delay_from_resonance
 from ..chirp import ChirpProfile
+from ..mousecorr import estimate_direction_bias
 from ..experiments import (
     ChirpExperiment,
     FreeResponseExperiment,
@@ -321,7 +322,8 @@ class StepPanel(ExperimentPanel):
         self.lay.addWidget(
             note_label(
                 "Enter start A and end B. 'Move to A' positions the wall; 'Start step' then steps to B at the "
-                "firmware's maximum speed and acceleration and records the response (Sec. 6.3)."
+                "speed and acceleration below and records the response (Sec. 6.3). Above the normal MAX_ limits "
+                "(up to STEP_MAX_ in config.h) the motor may lose steps: check the wall still returns to its mark."
             )
         )
         form = QtWidgets.QFormLayout()
@@ -330,10 +332,43 @@ class StepPanel(ExperimentPanel):
         self.b.setValue(5.0)
         form.addRow("Start position A", self.a)
         form.addRow("End position B", self.b)
+        self.v = LimitedSpin(decimals=0, suffix="mm/s", step=25)
+        self.v.setToolTip("Step speed. Default: MAX_SPEED_MM_S; up to STEP_MAX_SPEED_MM_S (firmware clamps above).")
+        self.acc = LimitedSpin(decimals=0, suffix="mm/s²", step=500)
+        self.acc.setToolTip("Step acceleration. Default: MAX_ACCEL_MM_S2; up to STEP_MAX_ACCEL_MM_S2.")
+        form.addRow("Step speed", self.v)
+        form.addRow("Step acceleration", self.acc)
         self.speed = QtWidgets.QLabel("-")
-        self.speed.setToolTip("Fixed at the firmware's MAX_SPEED_MM_S; cannot be raised here (UI-9).")
-        form.addRow("Step speed (fixed)", self.speed)
+        self.speed.setWordWrap(True)
+        form.addRow("", self.speed)
+        # damping ratio: method and how many ringing peaks (changes re-analyse the last step)
+        self.damp_method = QtWidgets.QComboBox()
+        self.damp_method.addItem("Log decrement", "decrement")
+        self.damp_method.addItem("Viscous + friction fit", "friction")
+        self.damp_method.addItem("Percent overshoot (PO)", "po")
+        self.damp_method.setToolTip(
+            "Log decrement: δ = ln(X0/Xn)/n over the ringing peaks after the wall stopped.\n"
+            "Viscous + friction fit: fits X(i+1) = r·X(i) − 4Fc/k, separating viscous damping from "
+            "Coulomb friction (better when the peaks fall linearly; needs 3+ peaks).\n"
+            "PO: from the first overshoot (Sec. 6.3); wrong when the wall move is slow (PO can exceed 100 %)."
+        )
+        self.damp_peaks = QtWidgets.QComboBox()
+        self.damp_peaks.addItem("All ringing peaks", None)
+        for n in range(2, 11):
+            self.damp_peaks.addItem(f"First {n} peaks ({n - 1} cycle{'s' if n > 2 else ''})", n)
+        self.damp_peaks.setToolTip("How many peaks, from the first one after the wall stopped, the decrement / fit spans")
+        st = getattr(self.ctx, "_settings", None)
+        if st is not None:
+            i = self.damp_method.findData(st.value("step/damping", "decrement"))
+            self.damp_method.setCurrentIndex(max(i, 0))
+            self.damp_peaks.setCurrentIndex(max(0, min(st.value("step/decrement_peaks_index", 0, type=int), self.damp_peaks.count() - 1)))
+        self.damp_method.currentIndexChanged.connect(self._on_damping)
+        self.damp_peaks.currentIndexChanged.connect(self._on_damping)
+        form.addRow("Damping ζ from", self.damp_method)
+        form.addRow("Peaks used", self.damp_peaks)
         self.lay.addLayout(form)
+        for w in (self.v, self.acc, self.a, self.b):
+            w.valueChanged.connect(self._show_profile)
         hb = QtWidgets.QHBoxLayout()
         self.b_arm = _btn("1. Move to A", "", self._arm)
         self.b_fire = _btn("2. Start step", "", self._fire, GO_STYLE)
@@ -351,19 +386,61 @@ class StepPanel(ExperimentPanel):
         lim = cfg.travel_limit_mm
         for s in (self.a, self.b):
             s.setRange(-lim, lim, f"limit ±{lim:g} mm")
-        # UI-9: step speed is the firmware's MAX_SPEED, shown with the motor RPM
-        self.speed.setText(
-            f"<b>{cfg.max_speed_mm_s:g} mm/s</b> = {cfg.motor_rpm(cfg.max_speed_mm_s):.0f} RPM "
-            f"({cfg.step_rate_hz(cfg.max_speed_mm_s) / 1000:.1f} k steps/s), accel {cfg.max_accel_mm_s2:g} mm/s²"
-        )
+        # UI-9: speed / acceleration up to the firmware's step ceilings (protocol v5)
+        v5 = cfg.protocol_version >= 5
+        vmax = cfg.step_max_speed_mm_s if v5 else cfg.max_speed_mm_s
+        amax = cfg.step_max_accel_mm_s2 if v5 else cfg.max_accel_mm_s2
+        self.v.setRange(1.0, vmax, f"max {vmax:g} (normal {cfg.max_speed_mm_s:g})")
+        self.acc.setRange(10.0, amax, f"max {amax:g} (normal {cfg.max_accel_mm_s2:g})")
+        st = getattr(self.ctx, "_settings", None)
+        v = st.value("step/speed_mm_s", cfg.max_speed_mm_s, type=float) if st is not None else cfg.max_speed_mm_s
+        a = st.value("step/accel_mm_s2", cfg.max_accel_mm_s2, type=float) if st is not None else cfg.max_accel_mm_s2
+        self.v.setValue(min(v, vmax))
+        self.acc.setValue(min(a, amax))
+        for w in (self.v, self.acc):
+            w.setEnabled(v5)
+        if not v5:
+            self.speed.setToolTip("This firmware (protocol < 5) always steps at MAX_SPEED / MAX_ACCEL: reflash to choose.")
+        self._show_profile()
         self.b_fire.setEnabled(False)
+
+    def _show_profile(self, *_):
+        """Motor RPM at the chosen speed, and the peak speed the step can actually reach
+        (a short step is a triangle profile: v_peak = sqrt(accel x distance))."""
+        cfg = self.ctx.config
+        if cfg is None:
+            return
+        v, a = self.v.value(), self.acc.value()
+        d = abs(self.b.value() - self.a.value())
+        v_peak = min(v, math.sqrt(a * d)) if d > 0 else 0.0
+        t_move = (d / v + v / a) if v_peak >= v else 2 * math.sqrt(d / a) if a > 0 else 0.0
+        above = v > cfg.max_speed_mm_s or a > cfg.max_accel_mm_s2
+        text = (
+            f"<b>{v:g} mm/s</b> = {cfg.motor_rpm(v):.0f} RPM ({cfg.step_rate_hz(v) / 1000:.1f} k steps/s). "
+            f"Over {d:g} mm the wall peaks at <b>{v_peak:.0f} mm/s</b>"
+            + (" (too short to reach the set speed)" if 0 < v_peak < v else "")
+            + f", move time {t_move * 1000:.0f} ms."
+        )
+        if above:
+            text += " <span style='color:#b26a00'>Above the normal limits: watch for lost steps.</span>"
+        if cfg.protocol_version < 5:
+            text = f"Firmware protocol {cfg.protocol_version}: fixed at MAX_SPEED / MAX_ACCEL. " + text
+        self.speed.setText(text)
 
     def on_disconnected(self):
         super().on_disconnected()
         self.b_fire.setEnabled(False)
 
     def _arm(self):
-        exp = StepExperiment(self.ctx.link, self.a.value(), self.b.value(), self.ctx.mass_kg())
+        exp = StepExperiment(
+            self.ctx.link, self.a.value(), self.b.value(), self.ctx.mass_kg(),
+            speed_mm_s=self.v.value(), accel_mm_s2=self.acc.value(),
+        )
+        exp.damping, exp.decrement_peaks = self.damp_method.currentData(), self.damp_peaks.currentData()
+        st = getattr(self.ctx, "_settings", None)
+        if st is not None:  # remembered for the next session (trial and error)
+            st.setValue("step/speed_mm_s", self.v.value())
+            st.setValue("step/accel_mm_s2", self.acc.value())
         if self.ctx.start_experiment(exp, self):
             self.exp = exp
             self.table.set_rows({})
@@ -372,12 +449,30 @@ class StepPanel(ExperimentPanel):
 
     def _fire(self):
         if isinstance(self.exp, StepExperiment) and self.exp.armed:
+            # the values shown now (they may have been changed after 'Move to A')
+            self.exp.speed, self.exp.accel = self.v.value(), self.acc.value()
             self.exp.fire()
             self.b_fire.setEnabled(False)
 
     def _finish(self):
         if isinstance(self.exp, StepExperiment) and not self.exp.done:
             self.exp.finish_now()
+
+    def _on_damping(self, *_):
+        method, peaks = self.damp_method.currentData(), self.damp_peaks.currentData()
+        st = getattr(self.ctx, "_settings", None)
+        if st is not None:
+            st.setValue("step/damping", method)
+            st.setValue("step/decrement_peaks_index", self.damp_peaks.currentIndex())
+        exp = self.exp
+        if not isinstance(exp, StepExperiment):
+            return
+        if not exp.done:  # a step still running: use the choice when it finishes
+            exp.damping, exp.decrement_peaks = method, peaks
+            return
+        if exp.run is not None:
+            exp.reanalyse(method, peaks)  # the last step, analysed again
+            self.on_experiment_done(exp)
 
     def on_experiment_status(self, exp):
         super().on_experiment_status(exp)
@@ -393,7 +488,7 @@ class StepPanel(ExperimentPanel):
         r = exp.result
         if r is not None:
             self.ctx.last_step = r
-            self.table.set_rows(r.summary(), highlight={"PO [%]", "zeta", "wn [rad/s]", "k_eff [N/m]", "k1 [N/m]", "k2 [N/m]"})
+            self.table.set_rows(r.summary(), highlight={"zeta (used)", "wn [rad/s]", "k_eff [N/m]", "k1 [N/m]", "k2 [N/m]"})
             self.show_warnings(r.warnings)
         if exp.run is not None:
             self.ctx.show_analysis("step", exp.run, r)
@@ -943,6 +1038,38 @@ class CalibrationPanel(BasePanel):
         lay.addWidget(g5)
         self._mark_x: float | None = None
 
+        # 6. mouse direction bias (x creeps away during oscillation)
+        g7 = QtWidgets.QGroupBox("6. Mouse direction bias (x creeps during oscillation)")
+        f7 = QtWidgets.QFormLayout(g7)
+        f7.addRow(note_label(
+            "If the mouse reads one direction slightly short, x slides away a little every cycle. The "
+            "correction adds β × (distance travelled since the sensor zero) to x, i.e. moves in +x count "
+            "(1 + β), moves in −x count (1 − β). To measure it: keep the wall centred, run a sine (a few mm, "
+            "near resonance is fine) for 15 s or more, then press Measure; repeat once to refine. Do this "
+            "before step 2 (MOUSE_CPI). Both mouse modes; stored on this PC."))
+        self.mb_beta = QtWidgets.QDoubleSpinBox()
+        self.mb_beta.setRange(-20.0, 20.0)
+        self.mb_beta.setDecimals(3)
+        self.mb_beta.setSingleStep(0.1)
+        self.mb_beta.setSuffix(" %")
+        self.mb_beta.setToolTip("0 = no correction. Positive: the mouse reads +x moves short, so x creeps negative.")
+        self.mb_beta.setValue(self.ctx.link.mouse_bias * 100.0)
+        self.mb_beta.valueChanged.connect(lambda v: self.ctx.set_mouse_bias(v / 100.0))
+        f7.addRow("Correction β", self.mb_beta)
+        self.mb_window = QtWidgets.QSpinBox()
+        self.mb_window.setRange(5, 290)
+        self.mb_window.setValue(20)
+        self.mb_window.setSuffix(" s")
+        f7.addRow("Use the last", self.mb_window)
+        hb7 = QtWidgets.QHBoxLayout()
+        hb7.addWidget(_btn("Measure and apply", "Estimate β from the last seconds of live data and add it to the correction", self._measure_bias, GO_STYLE))
+        hb7.addWidget(_btn("Reset to 0", "", lambda: self.mb_beta.setValue(0.0)))
+        f7.addRow(hb7)
+        self.mb_out = QtWidgets.QLabel("-")
+        self.mb_out.setWordWrap(True)
+        f7.addRow("Result", self.mb_out)
+        lay.addWidget(g7)
+
         g6 = QtWidgets.QGroupBox("config.h lines")
         v6 = QtWidgets.QVBoxLayout(g6)
         self.out = QtWidgets.QPlainTextEdit()
@@ -1006,6 +1133,27 @@ class CalibrationPanel(BasePanel):
         if self.ctx.start_experiment(exp, self):
             self.exp = exp
             self.sh_out.setText("running…")
+
+    def _measure_bias(self):
+        if self.ctx.sensor_mode not in ("esp", "pc"):
+            self.mb_out.setText("Only for the mouse sensor modes.")
+            return
+        if not self.ctx.connected:
+            self.mb_out.setText("Connect first.")
+            return
+        run = self.ctx.buffer.latest_seconds(self.mb_window.value())
+        try:
+            est = estimate_direction_bias(run.t, run.x)
+        except ValueError as exc:
+            self.mb_out.setText(f"⚠ {exc}")
+            return
+        old = self.ctx.link.mouse_bias
+        self.mb_beta.setValue((old + est.beta_delta) * 100.0)  # applies it (valueChanged)
+        self.mb_out.setText(
+            f"x crept <b>{est.drift_mm:+.2f} mm</b> over {est.travel_mm / 1000:.2f} m of travel in "
+            f"{est.duration_s:.0f} s ({est.drift_per_m:+.2f} mm/m) → β {old * 100:+.3f} % → "
+            f"<b>{(old + est.beta_delta) * 100:+.3f} %</b>"
+        )
 
     def _mark(self):
         row = self.ctx.latest_row()

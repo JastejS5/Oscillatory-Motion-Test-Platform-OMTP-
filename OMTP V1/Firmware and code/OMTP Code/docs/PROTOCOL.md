@@ -1,4 +1,4 @@
-# OMTP Serial Protocol — v4
+# OMTP Serial Protocol — v5
 
 Contract between the ESP32 firmware (`firmware/OMTP_Firmware`) and the host
 (`host/omtp`). The Python simulator (`host/omtp/simulator.py`) implements the same
@@ -7,6 +7,10 @@ protocol. **Any change here must be made in all three places and the
 
 * Link: the ESP32-S3 DevKitC-1's **UART** port (USB-UART bridge), **921600 baud, 8N1**.
   (The board's native USB pins are the USB *host* for the mouse sensor.)
+* **v5 (firmware 2.3.0):** `START [speed_mm_s] [accel_mm_s2]` — the step's speed and
+  acceleration may be chosen up to the new step-only ceilings `STEP_MAX_SPEED_MM_S` /
+  `STEP_MAX_ACCEL_MM_S2` (config keys; clamped above with `EVT CLAMP reason=STEP_MAX_SPEED|STEP_MAX_ACCEL`).
+  Without arguments `START` behaves as in v4. Jog, positioning, sine and chirp keep the `MAX_` limits.
 * **v4 (firmware 2.2.0):** `SENSOR MOUSE|TOF` selects which ESP32 sensor feeds `x` (USB mouse
   or VL6180X time-of-flight on GPIO8/9); `EVT TOF`; config keys `TOF_*`; `STATUS` adds
   `source tof tof_mm tof_samples tof_errors`. Fault bits 0/3 describe the *active* sensor.
@@ -40,7 +44,7 @@ protocol. **Any change here must be made in all three places and the
 | `JOG` | `-1`\|`0`\|`+1` | Jog left / stop (decelerate + hold) / right at `JOG_SPEED_MM_S`, stopping at the travel limit. | FW-4 |
 | `GOTO` | `<x_mm> [speed_mm_s]` | Positioning move (default speed `MOVE_SPEED_MM_S`). | FW-1/3 |
 | `STEP` | `<a_mm> <b_mm>` | Move to A and arm a step to B. | FW-6 |
-| `START` | – | Execute the armed step A→B at `MAX_SPEED_MM_S` / `MAX_ACCEL_MM_S2`. | FW-6 |
+| `START` | `[speed_mm_s] [accel_mm_s2]` | Execute the armed step A→B. Default `MAX_SPEED_MM_S` / `MAX_ACCEL_MM_S2`; values must be > 0 and are clamped to `STEP_MAX_SPEED_MM_S` / `STEP_MAX_ACCEL_MM_S2` (v5). `EVT STEP_START` reports the values used. | FW-6 |
 | `SINE` | `<amp_mm> <f_hz> [cycles]` | Sinusoid about motor zero. `cycles` = number of full-amplitude cycles (0/omitted = until `STOP`). Moves to 0 first if needed. | FW-7/8 |
 | `CHIRP` | `<amp_mm> <f0_hz> <f1_hz> <rate_hz_per_s>` | Continuous frequency ramp from f0 to f1 at `rate` (≤ `CHIRP_MAX_RATE_HZ_S`), about motor zero; amplitude reduced per frequency (see below). Ends by itself (ramp-down at f1). | §9 |
 | `SENSOR` | `MOUSE`\|`TOF` (none: report) | Which ESP32 sensor feeds `x`. `ERR SENSOR TOF_NOT_FOUND` if no VL6180X answered. Both sensors are zeroed by `ZERO_SENSOR`. | v4 |
@@ -82,7 +86,7 @@ Every line starts with a type token:
 | Event | Fields |
 |---|---|
 | `STATE` | `from=<n> to=<n> name=<STATE_NAME>` — every motion-state change |
-| `CLAMP` | `param=<name> requested=<v> applied=<v> reason=<TRAVEL_LIMIT\|MAX_SPEED\|MAX_ACCEL>` |
+| `CLAMP` | `param=<name> requested=<v> applied=<v> reason=<TRAVEL_LIMIT\|MAX_SPEED\|MAX_ACCEL\|STEP_MAX_SPEED\|STEP_MAX_ACCEL>` |
 | `DRIVER` | `enabled=0\|1 zero_valid=0\|1` |
 | `ZERO_MOTOR` / `ZERO_SENSOR` | – |
 | `JOG_UNLIMITED` | jog with invalid motor zero (no soft limit) |
@@ -146,6 +150,8 @@ CFG SENSOR_DIRECTION 1
 CFG TRAVEL_LIMIT_MM 50.000000
 CFG MAX_SPEED_MM_S 300.000000
 CFG MAX_ACCEL_MM_S2 2000.000000
+CFG STEP_MAX_SPEED_MM_S 1000.000000     (v5)
+CFG STEP_MAX_ACCEL_MM_S2 30000.000000   (v5)
 CFG JOG_SPEED_MM_S 20.000000
 CFG SAMPLE_RATE_HZ 1000
 CFG ENABLE_ACTIVE_LEVEL LOW

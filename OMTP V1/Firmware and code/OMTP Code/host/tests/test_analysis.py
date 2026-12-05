@@ -111,6 +111,33 @@ def test_step_response_downward():
     assert r.PO > 0
 
 
+def test_step_response_log_decrement_matches_viscous_model():
+    t = np.arange(0, 6, 1e-3)
+    xin = np.clip((t - 1.0) * 300.0, 0, 5.0)
+    x = MODEL.simulate(t, xin)
+    for n in (2, 4, None):
+        r = analyze_step_response(t, x, xin, 0.0, 5.0, mass_kg=0.5, decrement_peaks=n)
+        assert r.zeta == r.zeta_dec == pytest.approx(0.05, rel=0.03)
+        if n != 2:  # the friction fit needs 3+ peaks
+            assert r.zeta_viscous == pytest.approx(0.05, rel=0.05)
+        else:
+            assert r.zeta_viscous is None
+        if n:
+            assert r.dec_n + 1 == n
+
+
+def test_step_response_po_over_100_is_not_negative_damping():
+    """A wall move that pumps the cart (PO > 100 %) used to give zeta < 0."""
+    t = np.arange(0, 6, 1e-3)
+    xin = np.clip((t - 1.0) * 5.0 / 0.16, 0, 5.0)  # 160 ms move ~ Tn/2: pumps the cart
+    x = MODEL.simulate(t, xin)
+    r = analyze_step_response(t, x, xin, 0.0, 5.0, mass_kg=0.5, damping="po")
+    if r.PO >= 100:
+        assert math.isnan(r.zeta_po) and any(">= 100 %" in w for w in r.warnings)
+    r = analyze_step_response(t, x, xin, 0.0, 5.0, mass_kg=0.5)
+    assert r.zeta == pytest.approx(0.05, rel=0.05)  # log decrement unaffected by the move
+
+
 def test_sine_fit_and_phase_correction():
     f, amp, delay = 2.5, 5.0, 0.0005
     t = np.arange(0, 10, 1e-3)

@@ -63,7 +63,10 @@ class MainWindow(QtWidgets.QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"OMTP - Oscillatory Motion Test Platform  (host {__version__})")
-        self.resize(1700, 960)
+        self._fit_to_screen()
+        # user preferences (an .ini file in the user's AppData; tests redirect it with QSettings.setPath)
+        S = QtCore.QSettings
+        self._settings = S(S.Format.IniFormat, S.Scope.UserScope, "OMTP", "OMTP host")
         self.buffer = TelemetryBuffer()
         self.link = DeviceLink(self.buffer)
         self.experiment: Experiment | None = None
@@ -98,6 +101,19 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------------
     #  UI construction
     # ------------------------------------------------------------------
+    def _fit_to_screen(self) -> None:
+        """1700 x 960 where it fits; otherwise the usable area of the screen
+        (16:10 laptops with 125-150 % scaling have only ~1280-1536 px)."""
+        screen = QtGui.QGuiApplication.primaryScreen()
+        if screen is None:
+            self.resize(1700, 960)
+            return
+        avail = screen.availableGeometry()
+        frame = 40  # title bar and borders
+        self.resize(min(1700, avail.width()), min(960, avail.height() - frame))
+        if avail.width() < 1700 or avail.height() - frame < 960:
+            self.setWindowState(QtCore.Qt.WindowState.WindowMaximized)  # takes effect on show()
+
     def _build_ui(self):
         # --- toolbar: connection
         tb = self.addToolBar("Connection")
@@ -133,6 +149,16 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.sensor_combo.currentIndexChanged.connect(self._on_sensor_mode)
         tb.addWidget(self.sensor_combo)
+        self.reverse_mouse = QtWidgets.QCheckBox("Reverse mouse direction")
+        self.reverse_mouse.setToolTip(
+            "Flip the sign of the mouse reading (both mouse modes), e.g. when the mouse is mounted the other "
+            "way round. Applied on top of SENSOR_DIRECTION in config.h; remembered between sessions."
+        )
+        self.reverse_mouse.setChecked(self._settings.value("sensor/reverse_mouse", False, type=bool))
+        self.link.reverse_mouse = self.reverse_mouse.isChecked()
+        self.link.mouse_bias = self._settings.value("sensor/mouse_bias", 0.0, type=float)
+        self.reverse_mouse.toggled.connect(self._on_reverse_mouse)
+        self._reverse_action = tb.addWidget(self.reverse_mouse)
         self.mouse_combo = QtWidgets.QComboBox()
         self.mouse_combo.setMinimumWidth(230)
         self.mouse_combo.setToolTip("The mouse that reads the cart (not the one you use to click!)")
@@ -214,7 +240,9 @@ class MainWindow(QtWidgets.QMainWindow):
             sa.setWidget(p)
             self.modes.addTab(sa, p.title)
         self.modes.addTab(self.cal_panel, self.cal_panel.title)  # has its own scroll area
-        self.modes.setMinimumWidth(420)
+        # wide enough for the widest panel plus its scroll bar (they never scroll sideways)
+        widest = max(p.minimumSizeHint().width() for p in (self.free_panel, self.step_panel, self.sine_panel, self.sweep_panel, self.chirp_panel))
+        self.modes.setMinimumWidth(max(420, widest + 40))
 
         # --- right column: plots
         right = QtWidgets.QWidget()
@@ -234,7 +262,10 @@ class MainWindow(QtWidgets.QMainWindow):
         split.addWidget(self.modes)
         split.addWidget(right)
         split.setStretchFactor(2, 1)
-        split.setSizes([320, 470, 900])
+        split.setChildrenCollapsible(False)
+        w = max(self.width(), 1200)
+        mid = max(int(w * 0.27), self.modes.minimumWidth())
+        split.setSizes([int(w * 0.19), mid, w - int(w * 0.19) - mid])  # 320 / 470 / 910 at 1700 px
 
         central = QtWidgets.QWidget()
         cl = QtWidgets.QVBoxLayout(central)
@@ -436,6 +467,10 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         results = exp.result.summary() if hasattr(exp.result, "summary") else {}
         notes = list(getattr(exp.result, "warnings", []) or []) + list(exp.notes)
+        if self.link.reverse_mouse and self.link.sensor_mode in ("esp", "pc"):
+            notes.append("Mouse direction reversed on the host (x sign flipped relative to SENSOR_DIRECTION).")
+        if self.link.mouse_bias and self.link.sensor_mode in ("esp", "pc"):
+            notes.append(f"Mouse direction-bias correction beta = {self.link.mouse_bias * 100:+.3f} % applied on the host.")
         save_run_csv(path, exp.run, exp.kind, self.link.config, exp.params, results, notes)
         self.log(f"Saved {path}", "ok")
 
@@ -719,7 +754,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 res = analyze_free_response(run.t, run.x, mass, thr)
                 self.last_free = res
             elif lr.kind == "step":
-                res = analyze_step_response(run.t, run.x, run.xcmd, float(lr.params["A_mm"]), float(lr.params["B_mm"]), mass)
+                res = analyze_step_response(
+                    run.t, run.x, run.xcmd, float(lr.params["A_mm"]), float(lr.params["B_mm"]), mass,
+                    damping=self.step_panel.damp_method.currentData(),
+                    decrement_peaks=self.step_panel.damp_peaks.currentData(),
+                )
                 self.last_step = res
             elif lr.kind == "sine":
                 pd = lr.config.phase_delay_s if lr.config else 0.0
@@ -756,6 +795,25 @@ class MainWindow(QtWidgets.QMainWindow):
         pc = self.sensor_combo.currentData() == "pc"
         for act in self._pc_actions:  # widgets in a QToolBar are shown/hidden via their actions
             act.setVisible(pc)
+        self._reverse_action.setVisible(self.sensor_combo.currentData() in ("esp", "pc"))
+
+    def set_mouse_bias(self, beta: float) -> None:
+        """Direction-bias correction (Calibration tab, mousecorr.py); stored on this PC."""
+        self.link.mouse_bias = beta
+        self._settings.setValue("sensor/mouse_bias", float(beta))
+        self.log(f"Mouse direction-bias correction β = {beta * 100:+.3f} %.", "info")
+
+    def _on_reverse_mouse(self, on: bool) -> None:
+        if self.experiment is not None and not self.experiment.done:
+            # never mix two directions inside one recorded run
+            self.log("Finish or stop the running test before reversing the mouse direction.", "warn")
+            self.reverse_mouse.blockSignals(True)
+            self.reverse_mouse.setChecked(not on)
+            self.reverse_mouse.blockSignals(False)
+            return
+        self.link.reverse_mouse = on
+        self._settings.setValue("sensor/reverse_mouse", on)
+        self.log(f"Mouse direction {'reversed' if on else 'normal'} (x sign flipped on the PC). Zero the sensor again if needed.", "info")
 
     def _ensure_pc_mouse(self) -> bool:
         if self.pc_mouse is None:

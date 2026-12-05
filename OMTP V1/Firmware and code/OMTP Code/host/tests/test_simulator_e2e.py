@@ -94,6 +94,54 @@ def test_jog_release_holds(harness):
     assert int(harness.link.buffer.last()[5]) == P.MotionState.IDLE
 
 
+def test_reverse_mouse_direction(harness):
+    """'Reverse mouse direction' flips the sign of x (mouse modes only)."""
+    harness.prepare()
+    harness.send("JOG 1")
+    harness.advance(0.5)
+    harness.send("JOG 0")
+    harness.advance(6.0)  # let the cart settle (zeta = 0.04)
+    x_normal = harness.link.buffer.last()[3]
+    assert x_normal > 2.0
+    harness.link.reverse_mouse = True
+    harness.advance(0.3)
+    assert harness.link.buffer.last()[3] == pytest.approx(-x_normal, abs=0.2)
+    assert harness.link.buffer.last()[2] > 0  # the wall command is untouched
+    row = (1, 2, 3.0, 4.0, 1, 0, 0)
+    assert harness.link._orient([row], "tof") == [row]  # the ToF sensor keeps its own direction
+    assert harness.link._orient([row], "pc")[0][3] == -4.0
+
+
+def test_mouse_direction_bias_is_measured_and_removed():
+    """A mouse reading +x moves 4 % short makes x creep during a sine; the
+    host estimates beta from the data and the correction removes the creep."""
+    from conftest import SimHarness
+    from omtp.analysis import analyze_sine
+    from omtp.mousecorr import estimate_direction_bias
+    from omtp.simulator import RigPhysics
+
+    h = SimHarness(RigPhysics(m=0.5, k1=120.0, k2=80.0, c=0.8, fc=0.0, mouse_bias=0.04))
+    try:
+        h.prepare()
+        h.send("SINE 5 3.0")
+        h.advance(15.0)
+        r = h.link.buffer.latest_seconds(10)
+        assert analyze_sine(r.t, r.xcmd, r.x, 3.0).x_drift_mm_s < -5.0  # creeping away
+        est = estimate_direction_bias(r.t, r.x)
+        assert est.beta_delta == pytest.approx(0.04, abs=2e-3)
+        h.link.mouse_bias = est.beta_delta
+        h.advance(5.0)
+        r = h.link.buffer.latest_seconds(4)
+        assert abs(analyze_sine(r.t, r.xcmd, r.x, 3.0).x_drift_mm_s) < 0.3
+        # a sensor zero restarts the path in step with the firmware's reply
+        h.send("ZERO_SENSOR")
+        h.advance(0.2)
+        assert h.link.mouse_path_mm < 100.0  # 0.2 s of a ~22 mm, 3 Hz oscillation (was > 5 m)
+        assert abs(h.link.buffer.last()[3]) < 30.0
+    finally:
+        h.close()
+
+
 def test_free_response_experiment(harness):
     harness.prepare()
     exp = FreeResponseExperiment(harness.link, mass_kg=M)
@@ -126,6 +174,73 @@ def test_step_experiment(harness):
     assert r.k2 == pytest.approx(80.0, rel=0.06)
     # Req 6.3: flagged exactly when the wall's move takes longer than Tn/10
     assert r.ideal_step == (r.move_time <= 2 * math.pi / r.wn / 10)
+
+
+def test_step_speed_and_accel_chosen_up_to_step_ceilings(harness):
+    """Protocol v5: START <speed> <accel>; above STEP_MAX_* the firmware clamps and reports."""
+    cfg = harness.link.config
+    assert cfg.step_max_speed_mm_s > cfg.max_speed_mm_s and cfg.step_max_accel_mm_s2 > cfg.max_accel_mm_s2
+    harness.prepare()
+    for speed, accel, want_v, want_a in (
+        (800.0, 20000.0, 800.0, 20000.0),  # above the normal limits, inside the step ceilings
+        (5000.0, 1e6, cfg.step_max_speed_mm_s, cfg.step_max_accel_mm_s2),  # clamped
+        (None, None, cfg.max_speed_mm_s, cfg.max_accel_mm_s2),  # default
+    ):
+        exp = StepExperiment(harness.link, 0.0, 40.0, mass_kg=M, speed_mm_s=speed, accel_mm_s2=accel,
+                             min_record_s=0.5, max_record_s=1.0)
+        exp.start()
+        harness.run_until(exp, 5.0)
+        harness.advance(0.2, exp)
+        assert exp.armed
+        exp.fire()
+        msgs = harness.drain()
+        for m in msgs:
+            exp.on_message(m)
+        start = events(msgs, "STEP_START")[0]
+        assert float(start.fields["speed"]) == pytest.approx(want_v)
+        assert float(start.fields["accel"]) == pytest.approx(want_a)
+        assert exp.params["speed_mm_s"] == pytest.approx(want_v)
+        if speed == 5000.0:
+            assert {e.fields["reason"] for e in events(msgs, "CLAMP")} == {"STEP_MAX_SPEED", "STEP_MAX_ACCEL"}
+        harness.run_until(exp, 10.0)
+        harness.send("GOTO 0")
+        harness.advance(2.0)
+
+
+def test_step_damping_log_decrement_and_friction_fit():
+    """Rig with Coulomb friction, wall move ~Tn/2 (as on the real rig): the log
+    decrement over more peaks grows (friction), the viscous + friction fit finds
+    the true viscous zeta and Fc, and re-analysis with another method works."""
+    from conftest import SimHarness
+    from omtp.simulator import RigPhysics
+
+    ph = RigPhysics(m=0.5, k1=263.0, k2=349.0, c=0.15, fc=0.17, sensor_delay_s=0.0)
+    h = SimHarness(ph)
+    try:
+        h.prepare()
+        exp = StepExperiment(h.link, 0.0, 20.0, mass_kg=0.5, speed_mm_s=1000.0, accel_mm_s2=10000.0)
+        exp.damping, exp.decrement_peaks = "friction", None
+        exp.start()
+        h.run_until(exp, 5.0)
+        h.advance(0.2, exp)
+        exp.fire()
+        h.run_until(exp, 30.0)
+        r = exp.result
+        assert exp.error is None and r is not None
+        assert r.zeta == r.zeta_viscous == pytest.approx(ph.zeta, abs=0.002)
+        assert r.fc_fit_N == pytest.approx(0.17, rel=0.1)
+        assert r.k1 == pytest.approx(263.0, rel=0.03) and r.k2 == pytest.approx(349.0, rel=0.03)
+        assert r.zeta_dec > 5 * ph.zeta  # the plain decrement mostly measures friction
+        assert any("Coulomb friction dominates" in w for w in r.warnings)
+        exp.reanalyse("decrement", 2)
+        two = exp.result.zeta
+        exp.reanalyse("decrement", None)
+        assert exp.result.zeta > two  # friction: later, smaller peaks inflate delta
+        assert exp.result.zeta_source.startswith("log decrement")
+        exp.reanalyse("po")
+        assert exp.result.zeta == exp.result.zeta_po
+    finally:
+        h.close()
 
 
 def test_sine_experiment_auto(harness):

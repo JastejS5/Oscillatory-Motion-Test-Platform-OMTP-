@@ -21,6 +21,8 @@ import pyqtgraph.functions as fn
 from pyqtgraph import Point
 from PySide6 import QtCore, QtWidgets
 
+from .widgets import FlowLayout
+
 HELP_TEXT = (
     "Wheel: zoom time   Ctrl+wheel: zoom vertical   Shift+wheel: scroll time   Alt+wheel: scroll vertical   "
     "Drag: pan (Shift+drag: time only)   Wheel or drag on the axis numbers: scale that axis   "
@@ -154,10 +156,15 @@ class YRangeBar(QtWidgets.QWidget):
 
     def __init__(self, graphs: list[tuple[str, pg.ViewBox, str]], parent=None):
         super().__init__(parent)
-        lay = QtWidgets.QHBoxLayout(self)
-        lay.setContentsMargins(4, 0, 4, 0)
+        flow = FlowLayout(self, hspacing=18)
+        flow.setContentsMargins(4, 0, 4, 0)
         self._rows = []
         for name, vb, unit in graphs:
+            # one unit per graph, so a narrow window wraps whole groups
+            group = QtWidgets.QWidget()
+            lay = QtWidgets.QHBoxLayout(group)
+            lay.setContentsMargins(0, 0, 0, 0)
+            flow.addWidget(group)
             lay.addWidget(QtWidgets.QLabel(f"{name}:"))
             lo, hi = QtWidgets.QLineEdit(), QtWidgets.QLineEdit()
             for e, tip in ((lo, "min"), (hi, "max")):
@@ -177,10 +184,8 @@ class YRangeBar(QtWidgets.QWidget):
             a.setText("Auto")
             a.clicked.connect(lambda _=False, vb=vb: vb.enableAutoRange(axis=pg.ViewBox.YAxis))
             lay.addWidget(a)
-            lay.addSpacing(14)
             self._rows.append((vb, lo, hi))
             vb.sigYRangeChanged.connect(lambda _vb, rng, lo=lo, hi=hi: self._show(rng, lo, hi))
-        lay.addStretch(1)
 
     @staticmethod
     def _show(rng, lo, hi):

@@ -122,6 +122,8 @@ void printConfig() {
   txPrintf("CFG TRAVEL_LIMIT_MM %.6f", TRAVEL_LIMIT_MM);
   txPrintf("CFG MAX_SPEED_MM_S %.6f", MAX_SPEED_MM_S);
   txPrintf("CFG MAX_ACCEL_MM_S2 %.6f", MAX_ACCEL_MM_S2);
+  txPrintf("CFG STEP_MAX_SPEED_MM_S %.6f", STEP_MAX_SPEED_MM_S);
+  txPrintf("CFG STEP_MAX_ACCEL_MM_S2 %.6f", STEP_MAX_ACCEL_MM_S2);
   txPrintf("CFG JOG_SPEED_MM_S %.6f", JOG_SPEED_MM_S);
   txPrintf("CFG SAMPLE_RATE_HZ %d", SAMPLE_RATE_HZ);
   txPrintf("CFG ENABLE_ACTIVE_LEVEL %s", ENABLE_ACTIVE_LEVEL == LOW ? "LOW" : "HIGH");
@@ -185,7 +187,7 @@ void printHelp() {
   txLine("#   JOG -1|0|+1           jog left / stop / right");
   txLine("#   GOTO <mm> [mm/s]      positioning move");
   txLine("#   STEP <a_mm> <b_mm>    move to A and arm; then START");
-  txLine("#   START                 step A -> B at max speed/accel");
+  txLine("#   START [mm/s] [mm/s2]  step A -> B (default MAX_SPEED/MAX_ACCEL, up to STEP_MAX_*)");
   txLine("#   SINE <amp_mm> <f_hz> [cycles]   sinusoid about motor zero");
   txLine("#   CHIRP <amp_mm> <f0_hz> <f1_hz> <rate_hz_per_s>   continuous frequency ramp");
   txLine("#   SENSOR MOUSE|TOF      which sensor feeds x (USB mouse or VL6180X ToF)");
@@ -319,7 +321,7 @@ void handleLine(char* line) {
   } else if (strcmp(cmd, "STEP") == 0) {
     postMotion("STEP", MotionCmd::STEP, p, 2, 2);
   } else if (strcmp(cmd, "START") == 0) {
-    postMotion("START", MotionCmd::START, p, 0, 0);
+    postMotion("START", MotionCmd::START, p, 0, 2);
   } else if (strcmp(cmd, "SINE") == 0) {
     postMotion("SINE", MotionCmd::SINE, p, 2, 3);
   } else if (strcmp(cmd, "CHIRP") == 0) {

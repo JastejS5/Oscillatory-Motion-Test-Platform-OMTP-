@@ -13,13 +13,15 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
 
-def test_main_window_with_simulator():
-    from PySide6 import QtWidgets
+def test_main_window_with_simulator(tmp_path):
+    from PySide6 import QtCore, QtWidgets
 
     from omtp.transport import SIM_PORT
     from omtp.ui.main_window import MainWindow
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    # keep the test away from the user's saved preferences
+    QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, str(tmp_path))
     win = MainWindow()
     win.show()
 
@@ -53,6 +55,11 @@ def test_main_window_with_simulator():
         assert win.sine_panel.a.spin.maximum() <= amax
         # UI-9: step speed fixed at MAX_SPEED with RPM shown
         assert "RPM" in win.step_panel.speed.text()
+        # step speed / acceleration selectable up to the step ceilings (protocol v5)
+        cfg = win.link.config
+        assert win.step_panel.v.spin.maximum() == pytest.approx(cfg.step_max_speed_mm_s)
+        assert win.step_panel.acc.spin.maximum() == pytest.approx(cfg.step_max_accel_mm_s2)
+        assert win.step_panel.v.value() == pytest.approx(cfg.max_speed_mm_s)  # default: the normal limit
         # UI-4: position inputs limited to the travel limit
         assert win.step_panel.b.spin.maximum() == pytest.approx(win.link.config.travel_limit_mm)
 
@@ -104,10 +111,27 @@ def test_main_window_with_simulator():
         pump(0.3)
         assert win.experiment is None and win.step_panel.exp.done
 
+        # reverse mouse direction: a toolbar switch, remembered between sessions
+        assert not win.reverse_mouse.isChecked() and win._reverse_action.isVisible()
+        win.reverse_mouse.setChecked(True)
+        assert win.link.reverse_mouse
+        assert win._settings.value("sensor/reverse_mouse", False, type=bool)
+        win.reverse_mouse.setChecked(False)
+        assert not win.link.reverse_mouse
+
+        # mouse direction-bias correction (Calibration tab), stored on this PC
+        win.cal_panel.mb_beta.setValue(1.5)
+        assert win.link.mouse_bias == pytest.approx(0.015)
+        assert win._settings.value("sensor/mouse_bias", 0.0, type=float) == pytest.approx(0.015)
+        win.cal_panel._measure_bias()  # the wall has hardly moved: refused with a message
+        assert "travelled only" in win.cal_panel.mb_out.text()
+        win.cal_panel.mb_beta.setValue(0.0)
+
         # third sensor mode: VL6180X time-of-flight on the ESP32
         win.sensor_combo.setCurrentIndex(win.sensor_combo.findData("tof"))
         assert pump(2, lambda: "ToF" in win.chip_magnet.text())
         assert win.link.sensor_mode == "tof"
+        assert not win._reverse_action.isVisible()  # the ToF sensor has its own direction
         win.sensor_combo.setCurrentIndex(win.sensor_combo.findData("esp"))
         assert pump(2, lambda: "ESP32 mouse" in win.chip_magnet.text())
 

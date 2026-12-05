@@ -36,6 +36,10 @@ static_assert(TRAVEL_LIMIT_MM > 0.0f && TRAVEL_LIMIT_MM <= 75.0f,
               "TRAVEL_LIMIT_MM must be > 0 and inside the +/-75 mm hard stops");
 static_assert(MAX_SPEED_MM_S > 0.0f, "MAX_SPEED_MM_S must be > 0");
 static_assert(MAX_ACCEL_MM_S2 > 0.0f, "MAX_ACCEL_MM_S2 must be > 0");
+static_assert(STEP_MAX_SPEED_MM_S >= MAX_SPEED_MM_S, "STEP_MAX_SPEED_MM_S must be >= MAX_SPEED_MM_S");
+static_assert(STEP_MAX_ACCEL_MM_S2 >= MAX_ACCEL_MM_S2, "STEP_MAX_ACCEL_MM_S2 must be >= MAX_ACCEL_MM_S2");
+// FastAccelStepper on the ESP32 generates at most ~200 kHz of step pulses
+static_assert(STEP_MAX_SPEED_MM_S * STEPS_PER_MM <= 200000.0f, "STEP_MAX_SPEED_MM_S is beyond the step-pulse rate");
 static_assert(JOG_SPEED_MM_S > 0.0f && JOG_SPEED_MM_S <= MAX_SPEED_MM_S,
               "JOG_SPEED_MM_S must be > 0 and <= MAX_SPEED_MM_S");
 static_assert(MOVE_SPEED_MM_S > 0.0f && MOVE_SPEED_MM_S <= MAX_SPEED_MM_S,

@@ -10,6 +10,13 @@
   ESP32's VL6180X time-of-flight sensor - no contact, less precise) or "pc" (x
   from a mouse on the PC, merged onto the ESP32 clock by pcmouse.PcMouseMerger;
   the ESP32 then only drives the stepper).
+* Mouse direction: `reverse_mouse` flips the sign of x in both mouse modes, on
+  top of SENSOR_DIRECTION from config.h (a run-time swap for a mouse mounted
+  the other way round; the ToF sensor is not affected - see TOF_DIRECTION).
+  The firmware uses x only for telemetry, so this is host-side only.
+* Mouse direction bias: `mouse_bias` (beta) corrects a mouse that reads one
+  direction short, which makes x creep during oscillation (mousecorr.py). The
+  path is restarted at each sensor zero, sensor switch or direction swap.
 """
 
 from __future__ import annotations
@@ -22,6 +29,7 @@ from dataclasses import dataclass
 from . import protocol as P
 from .buffer import TelemetryBuffer
 from .config import FirmwareConfig
+from .mousecorr import DirectionalCorrector
 from .transport import MOUSE_ONLY_PORT, SIM_PORT, SerialTransport, Transport
 
 
@@ -66,6 +74,8 @@ class DeviceLink:
         self.pc_mouse = None  # pcmouse.PcMouseSource
         self._merger = None  # pcmouse.PcMouseMerger
         self._merger_lock = threading.Lock()
+        self._reverse_mouse = False
+        self._corrector = DirectionalCorrector()
 
     # ------------------------------------------------------------------
     #  Sensor mode
@@ -104,15 +114,62 @@ class DeviceLink:
             else:
                 self._merger = None
             self.sensor_mode = mode
+            self._corrector.reset()
         if flushed:
-            self.buffer.extend(flushed)
+            self.buffer.extend(self._orient(flushed, "pc"))
         if self.connected:
             self.send(P.cmd_sensor("TOF" if mode == "tof" else "MOUSE"))
+
+    @property
+    def reverse_mouse(self) -> bool:
+        return self._reverse_mouse
+
+    @reverse_mouse.setter
+    def reverse_mouse(self, on: bool) -> None:
+        if bool(on) != self._reverse_mouse:
+            self._reverse_mouse = bool(on)
+            self._corrector.reset()  # x changes sign: not motion
+
+    @property
+    def mouse_bias(self) -> float:
+        """Direction-bias correction beta (fraction; 0.01 = 1 mm per metre travelled)."""
+        return self._corrector.beta
+
+    @mouse_bias.setter
+    def mouse_bias(self, beta: float) -> None:
+        self._corrector.beta = float(beta)
+
+    @property
+    def mouse_path_mm(self) -> float:
+        """Path length the cart has travelled since the last sensor zero (mouse modes)."""
+        return self._corrector.path_mm
+
+    def _orient(self, rows: list[tuple], mode: str) -> list[tuple]:
+        """Mouse modes: the 'reverse mouse direction' switch, then the
+        direction-bias correction, applied to x (row[3])."""
+        if mode not in ("esp", "pc") or not rows:
+            return rows
+        sign = -1.0 if self._reverse_mouse else 1.0
+        xs = self._corrector.apply([sign * r[3] for r in rows])
+        return [(r[0], r[1], r[2], float(x), r[4], r[5], r[6]) for r, x in zip(rows, xs)]
+
+    def _orient_split(self, rows: list[tuple], mode: str, zero_at: list[int]) -> list[tuple]:
+        """_orient, restarting the path where the firmware replied OK ZERO_SENSOR
+        (also when that reply ends the chunk and the zeroed rows come later)."""
+        out: list[tuple] = []
+        start = 0
+        for i in zero_at:
+            out.extend(self._orient(rows[start:i], mode))
+            self._corrector.reset()
+            start = i
+        out.extend(self._orient(rows[start:], mode))
+        return out
 
     def zero_sensor(self) -> None:
         """FW-13 in either mode."""
         if self.sensor_mode == "pc" and self.pc_mouse is not None:
             self.pc_mouse.zero()
+            self._corrector.reset()  # the ESP32's OK ZERO_SENSOR does not order the PC mouse rows
         self.send(P.CMD_ZERO_SENSOR)
 
     # ------------------------------------------------------------------
@@ -157,6 +214,7 @@ class DeviceLink:
         self._stop.clear()
         self._cfg_event.clear()
         self.buffer.clear()
+        self._corrector.reset()
         self._reader = threading.Thread(target=self._read_loop, name="omtp-reader", daemon=True)
         self._reader.start()
 
@@ -279,6 +337,7 @@ class DeviceLink:
             *lines, rest = pending.split(b"\n")
             pending = bytearray(rest)
             rows = []
+            zero_at: list[int] = []  # row indices at which the firmware zeroed the sensor
             for raw in lines:
                 line = raw.decode("ascii", "replace").strip()
                 if not line:
@@ -302,7 +361,10 @@ class DeviceLink:
                     continue
                 if isinstance(msg, P.Status):
                     self.last_status = msg.fields
+                if isinstance(msg, P.Reply) and msg.ok and msg.command == "ZERO_SENSOR":
+                    zero_at.append(len(rows))
                 self.messages.put(msg)
+            mode = self.sensor_mode
             merger = self._merger
             if merger is not None:
                 from .pcmouse import now as qpc_now
@@ -312,6 +374,10 @@ class DeviceLink:
                         t = qpc_now()
                         merger.feed(rows, t)
                         rows = merger.release(t)
+            if merger is not None:
+                rows = self._orient(rows, "pc")
+            else:
+                rows = self._orient_split(rows, mode, zero_at)
             if rows:
                 self.buffer.extend(rows)
                 self.rx_samples += len(rows)

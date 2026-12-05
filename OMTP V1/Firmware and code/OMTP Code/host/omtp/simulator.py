@@ -39,6 +39,9 @@ class RigPhysics:
     c: float = 0.7  # N s/m
     fc: float = 0.01  # N (Coulomb, wheels + sensor loop)
     sensor_delay_s: float = 0.0004  # AS5600 filter + I2C read
+    # mouse direction bias: moves in +x read (1 - b), moves in -x read (1 + b),
+    # so x creeps by -b per mm travelled (see mousecorr.py). 0 = ideal mouse.
+    mouse_bias: float = 0.0
 
     @property
     def wn(self) -> float:
@@ -121,6 +124,8 @@ class RigSimulator:
         self.hand: dict | None = None
         nd = max(1, int(round(self.phys.sensor_delay_s / (self.dt / 4))))
         self._hist = collections.deque([0.0] * (nd + 1), maxlen=nd + 1)
+        self._mouse_prev = 0.0  # delayed cart position at the last tick [m]
+        self._mouse_acc = 0.0  # what the mouse has counted (with its direction bias) [m]
 
         self._boot_messages()
         self._thread = None
@@ -380,11 +385,11 @@ class RigSimulator:
         self.sine = None
         self.pending = None
 
-    def _start_move(self, target_mm: float, v: float, a: float) -> None:
+    def _start_move(self, target_mm: float, v: float, a: float, vmax: float | None = None, amax: float | None = None) -> None:
         lim = self.cfg.travel_limit_mm
         self.ramp_target = max(-lim, min(lim, target_mm)) if math.isfinite(target_mm) else target_mm
-        self.ramp_vmax = min(v, self.cfg.max_speed_mm_s)
-        self.ramp_amax = min(a, self.cfg.max_accel_mm_s2)
+        self.ramp_vmax = min(v, self.cfg.max_speed_mm_s if vmax is None else vmax)
+        self.ramp_amax = min(a, self.cfg.max_accel_mm_s2 if amax is None else amax)
 
     def _cmd_en(self, a):
         if len(a) != 1:
@@ -529,11 +534,27 @@ class RigSimulator:
             self._emit(f"ERR START NOT_ARMED state={self.state.name}")
             return
         c = self.cfg
-        self._start_move(self.step_b, c.max_speed_mm_s, c.max_accel_mm_s2)
+        if len(a) > 2:
+            self._emit(f"ERR START BAD_ARGS expected=0..2 got={len(a)}")
+            return
+        v = a[0] if len(a) >= 1 else c.max_speed_mm_s
+        acc = a[1] if len(a) >= 2 else c.max_accel_mm_s2
+        if not (v > 0 and acc > 0):
+            self._emit("ERR START BAD_ARGS detail=SPEED_AND_ACCEL_MUST_BE_POSITIVE")
+            return
+        if v > c.step_max_speed_mm_s:
+            self._emit(f"EVT CLAMP param=speed requested={v:.4f} applied={c.step_max_speed_mm_s:.4f} reason=STEP_MAX_SPEED")
+            v = c.step_max_speed_mm_s
+        if acc > c.step_max_accel_mm_s2:
+            self._emit(
+                f"EVT CLAMP param=accel requested={acc:.4f} applied={c.step_max_accel_mm_s2:.4f} reason=STEP_MAX_ACCEL"
+            )
+            acc = c.step_max_accel_mm_s2
+        self._start_move(self.step_b, v, acc, c.step_max_speed_mm_s, c.step_max_accel_mm_s2)
         self._set_state(MotionState.STEP_MOVING)
         self._emit(
             f"EVT STEP_START t_us={self.t_us} a={self.step_a:.4f} b={self.step_b:.4f} "
-            f"speed={c.max_speed_mm_s:.4f} accel={c.max_accel_mm_s2:.4f}"
+            f"speed={v:.4f} accel={acc:.4f}"
         )
         self._emit("OK START")
 
@@ -900,9 +921,14 @@ class RigSimulator:
             self.cart_x, self.cart_v = stepper.step(self.cart_x, self.cart_v, u_mid)
             self._hist.append(self.cart_x)
 
-    def _sensor_counts_raw(self) -> int:
+    def _mouse_update(self) -> None:
         delayed = self._hist[0]  # oldest entry = sensor_delay_s ago
-        return int(round(delayed * 1e3 / self.cfg.mm_per_count))
+        d = delayed - self._mouse_prev
+        self._mouse_prev = delayed
+        self._mouse_acc += d - self.phys.mouse_bias * abs(d)
+
+    def _sensor_counts_raw(self) -> int:
+        return int(round(self._mouse_acc * 1e3 / self.cfg.mm_per_count))
 
     def _sensor_mm(self) -> float:
         if self.sensor_source == "TOF":
@@ -927,6 +953,7 @@ class RigSimulator:
         self._motion_update()
         wall1 = self._wall_m()
         self._physics(wall0, wall1)
+        self._mouse_update()
         if self.tof_present:
             self._tof_update()
         if self.streaming and self.seq % self.div == 0:

@@ -163,8 +163,13 @@ the centre. 4. *Set motor zero*. 5. *Zero sensor* with the cart at rest. 6. Ente
 ### Tests
 * **Free response (§6.2):** *Arm & record*, displace the cart, hold, release. Td, ωd, δ, ζ, ωn,
   k_eff, c and the peaks used are shown; a linear envelope fit estimates Coulomb friction.
-* **Step (§6.3):** A and B → *1. Move to A* → *2. Start step* (MAX_SPEED / MAX_ACCEL, shown
-  with the motor RPM). PO, ζ, tp, Td, ωd, ωn, k_eff, c, G, k1, k2, rise and 2 % settling time.
+* **Step (§6.3):** A and B → *1. Move to A* → *2. Start step*. **Step speed** and **Step acceleration**
+  default to MAX_SPEED / MAX_ACCEL and go up to STEP_MAX_SPEED_MM_S / STEP_MAX_ACCEL_MM_S2 (config.h); the
+  motor RPM and the peak speed the step can reach over |B − A| are shown. Above the normal limits check for
+  lost steps (the wall must return to its mark). PO, ζ, tp, Td, ωd, ωn, k_eff, c, G, k1, k2, rise and 2 % settling time.
+  **Damping ζ from**: *Log decrement* (default), *Viscous + friction fit* (separates rolling/sliding
+  friction from viscous damping — use it when the result warns that the peaks fall linearly) or *PO*;
+  **Peaks used**: all, or the first 2-10 after the wall stopped. Changing either re-analyses the last step.
 * **Sine (§6.4):** f and A (A limited per FW-8). **Run mode**: *Automatic* (stops after a
   steady-state measurement), *Fixed run time* (set **Run time** in seconds: the ESP32 runs the
   nearest whole number of full-amplitude cycles, shown next to the box, then ramps down; the

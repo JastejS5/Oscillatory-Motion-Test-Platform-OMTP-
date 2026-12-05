@@ -295,3 +295,49 @@ Run everything: `.\tools\build_firmware.ps1` and `.\tools\run_tests.ps1` (48 tes
   per-mode phase delay, calibration → TOF_GAIN / TOF_PHASE_DELAY_S. Simulator models the ToF
   (50 Hz sample-and-hold, 2 mm steps, 0.8 mm noise, one-period delay). 55 tests pass.
 * Not yet verified on hardware: VL6180X start-up/ranging on the real board.
+
+### Session 7 — 2026-12-05 (laptop set-up, mouse direction switch, 16:10 screens)
+* Second machine (laptop, Windows 11): default `python` there is 3.8 32-bit (no PySide6 wheels);
+  host deps installed for Python 3.14 64-bit → run with `py -3.14 run_omtp.py` /
+  `py -3.14 -m pytest`. ESP32 core upgraded 2.0.17 → 3.3.7, FastAccelStepper 2.0.1, VL6180X 1.4.0.
+  `build_firmware.ps1` under Windows PowerShell 5.1 aborts the *first* build because
+  FastAccelStepper's compiler warning on stderr becomes a terminating error
+  (`$ErrorActionPreference = "Stop"`); the second run (cached) is fine. Not yet fixed.
+* "Reverse mouse direction" checkbox (Cart sensor toolbar, mouse modes only): host-side sign
+  flip of x (`DeviceLink.reverse_mouse`), on top of SENSOR_DIRECTION; the firmware uses x only
+  for telemetry, so no protocol change. Saved in an .ini via QSettings; locked while a test runs;
+  recorded as a note in exported run CSVs.
+* 16:10 / scaled screens: the window needed ≥ 1827 px (live-plot control row and Y-range bar in
+  single rows); laptop is 1920 × 1200 @ 125 % = 1536 × 912 logical. Now `FlowLayout` wraps those
+  rows, the window opens at 1700 × 960 or maximised if that does not fit, splitter sizes are
+  proportional and the mode column is as wide as its widest panel (Sine was clipped). Minimum
+  width now ~1140 px. 56 tests pass.
+* Mouse direction bias (user: x slides away during sines, ~-8 mm/s at ~3.4 Hz, ±15 mm). Cause
+  modelled as a mouse reading one direction short: x_meas = x_true - β·S (S = path since zero).
+  Fix at the source, not a high-pass "centre line" (that would also remove real slow motion:
+  step final values, free-response settling): `mousecorr.py` adds β·S on the host (both mouse
+  modes, after the reverse switch; path restarts on the firmware's OK ZERO_SENSOR in stream
+  order, on PC-mouse zero, mode change, reverse toggle, or a > 10 mm sample jump). β is
+  estimated by least squares of x on [1, S] over live data (springs keep the true centre
+  fixed), Calibration step 6 "Measure and apply"; stored in QSettings (per PC, not config.h —
+  move it there once the value is settled if both PCs should share it). Residual drift: sine
+  fit now has a linear drift term (reported as "x drift [mm/s]"), chirp analysis detrends
+  linearly. Simulator: `RigPhysics.mouse_bias`; estimate within 2e-4 for β = -0.05…0.08,
+  creep after correction ~0.05 mm/s (same as an ideal mouse). 63 tests pass.
+  Not yet verified on the real mouse; if creep remains after calibration it is speed-dependent
+  (lost counts), which needs a hardware fix (surface, lens height, sensor).
+* Step speed / acceleration selectable (user: "the motor can take more", trial and error). User chose
+  step-only ceilings: config.h `STEP_MAX_SPEED_MM_S = 1000`, `STEP_MAX_ACCEL_MM_S2 = 30000` (static
+  asserts: ≥ MAX_ limits, ≤ 200 kHz step rate). Firmware 2.3.0 / **protocol 5**: `START [speed]
+  [accel]` (default MAX_SPEED / MAX_ACCEL, clamped to STEP_MAX_* with EVT CLAMP), `configureRamp` /
+  `startMoveTo` take the ceilings only for the step move; jog, GOTO, sine, chirp unchanged. Host: Step
+  tab speed/accel boxes (remembered), RPM + reachable peak speed (triangle profile √(a·d)) + move time;
+  host sends plain START to protocol < 5 firmware. Builds clean (489 KB). **Needs reflash.** 64 tests pass.
+* Step damping (user: PO gave ζ < 0 at 1000 mm/s, 10000 mm/s², 20 mm). PO was > 100 %: the 89 ms
+  wall move ≈ Td/2 pumps the cart, so the PO formula's ln > 0. Their peaks also fell ~linearly
+  (8.8, 7.7, 6.6, 5.5 … mm about x_f): Coulomb friction dominates. Step analysis now: log decrement
+  over the ringing peaks after the wall stops (first N or all, dropdown), PO ≥ 100 % → ζ_PO = NaN +
+  warning, linear-vs-exponential envelope diagnosis + Fc, and a viscous + Coulomb fit X(i+1) = r·X(i)
+  − d (r = e^-δ, d = 4Fc/k). Simulator check (m 0.5, k1 263, k2 349, c 0.15, Fc 0.17 N, same step):
+  decrement ζ 0.035-0.092 depending on peaks vs true viscous 0.0043; fit 0.0039-0.0046 and Fc
+  0.165-0.169 N. Damping dropdowns re-analyse the last step; choice remembered. 67 tests pass.

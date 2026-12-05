@@ -20,7 +20,7 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.signal import hilbert
+from scipy.signal import detrend, hilbert
 
 from .common import as_arrays, uniform_resample
 from .model import OscillatorModel
@@ -117,8 +117,9 @@ def analyze_chirp(
     tu, (xc, xx) = uniform_resample(t, xcmd, x)
     dt = tu[1] - tu[0]
     fs = 1.0 / dt
-    zc = hilbert(xc - np.mean(xc))
-    zx = hilbert(xx - np.mean(xx))
+    # linear detrend (not just the mean): slow sensor creep must not enter the Hilbert transform
+    zc = hilbert(detrend(xc))
+    zx = hilbert(detrend(xx))
     # instantaneous frequency of the input from its own phase
     ph = np.unwrap(np.angle(zc))
     f_inst = np.gradient(ph, dt) / (2 * math.pi)

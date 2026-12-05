@@ -18,6 +18,7 @@ from PySide6 import QtCore, QtWidgets
 from ..analysis import MA_MAX, MA_MIN, OscillatorModel, moving_average, savgol_derivatives
 from ..buffer import Run
 from .navigation import HELP_TEXT, NavViewBox, YRangeBar
+from .widgets import FlowLayout, labelled
 
 pg.setConfigOptions(antialias=True, background="#ffffff", foreground="#191919")
 
@@ -66,28 +67,23 @@ class LivePlots(QtWidgets.QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
 
         # -- controls ---------------------------------------------------
-        row = QtWidgets.QHBoxLayout()
+        bar = QtWidgets.QWidget()
+        row = FlowLayout(bar, hspacing=12)
         self.b_follow = QtWidgets.QPushButton("⏸ Pause")
         self.b_follow.setMinimumWidth(120)
         self.b_follow.setToolTip("Pause to browse the last 5 minutes; 'Follow live' (or double-click / R) to resume")
         self.b_follow.clicked.connect(self._toggle_follow)
         row.addWidget(self.b_follow)
-        row.addSpacing(8)
-        row.addWidget(QtWidgets.QLabel("Window"))
         self.win_combo = QtWidgets.QComboBox()
         for s_ in self.WINDOWS:
             self.win_combo.addItem(f"{s_} s", s_)
         self.win_combo.setCurrentIndex(3)
         self.win_combo.currentIndexChanged.connect(self._on_window)
-        row.addWidget(self.win_combo)
-        row.addSpacing(8)
-        row.addWidget(QtWidgets.QLabel("Vertical scaling"))
+        row.addWidget(labelled("Window", self.win_combo))
         self.scale_combo = QtWidgets.QComboBox()
         self.scale_combo.addItems(self.SCALING)
         self.scale_combo.currentIndexChanged.connect(self._apply_scaling)
-        row.addWidget(self.scale_combo)
-        row.addSpacing(8)
-        row.addWidget(QtWidgets.QLabel("Moving average"))
+        row.addWidget(labelled("Vertical scaling", self.scale_combo))
         self.ma_spin = QtWidgets.QSpinBox()
         self.ma_spin.setRange(MA_MIN, MA_MAX)
         self.ma_spin.setValue(1)
@@ -97,13 +93,12 @@ class LivePlots(QtWidgets.QWidget):
             "(1 = off). Centred, so it does not shift the curves in time."
         )
         self.ma_spin.valueChanged.connect(self._on_smoothing)
-        row.addWidget(self.ma_spin)
         self.ma_analysis = QtWidgets.QCheckBox("also for analysis")
         self.ma_analysis.setToolTip("Apply the same moving average to x before the free/step/sine analyses")
         self.ma_analysis.toggled.connect(lambda _=None: self.smoothingChanged.emit())
-        row.addWidget(self.ma_analysis)
-        row.addSpacing(8)
-        row.addWidget(QtWidgets.QLabel("Savitzky–Golay (v, a)"))
+        ma = labelled("Moving average", self.ma_spin)
+        ma.layout().addWidget(self.ma_analysis)
+        row.addWidget(ma)
         self.sg_spin = QtWidgets.QSpinBox()
         self.sg_spin.setRange(5, 101)
         self.sg_spin.setSingleStep(2)
@@ -111,9 +106,8 @@ class LivePlots(QtWidgets.QWidget):
         self.sg_spin.setSuffix(" samples")
         self.sg_spin.setToolTip("Req. 6.1: about 15-31 samples at 1 kHz. Display only.")
         self.sg_spin.valueChanged.connect(self._on_smoothing)
-        row.addWidget(self.sg_spin)
-        row.addStretch(1)
-        lay.addLayout(row)
+        row.addWidget(labelled("Savitzky–Golay (v, a)", self.sg_spin))
+        lay.addWidget(bar)
 
         # -- graphs -----------------------------------------------------
         self.glw = pg.GraphicsLayoutWidget()
@@ -149,7 +143,7 @@ class LivePlots(QtWidgets.QWidget):
         self.slider.valueChanged.connect(self._on_slider)
         srow.addWidget(self.slider, 1)
         self.slider_label = QtWidgets.QLabel("following live data")
-        self.slider_label.setMinimumWidth(220)
+        self.slider_label.setMinimumWidth(150)
         srow.addWidget(self.slider_label)
         lay.addLayout(srow)
         help_ = QtWidgets.QLabel(HELP_TEXT)
@@ -362,7 +356,10 @@ class RunPlot(QtWidgets.QWidget):
         self._peaks(res.peak_times, res.peak_values + res.x_eq, f"peaks X0..X{res.n}")
 
     def show_step(self, run: Run, res) -> None:
-        self._base(run, "Step response: percent overshoot (Sec. 6.3)")
+        title = "Step response (Sec. 6.3)"
+        if res is not None:
+            title += f": ζ from {res.zeta_source}"
+        self._base(run, title)
         if res is None:
             return
         self._hline(res.x0, "x0")
@@ -380,6 +377,17 @@ class RunPlot(QtWidgets.QWidget):
                 symbolPen=pg.mkPen("#ffffff", width=2),
                 name="ringing peaks (Td)",
             )
+        if res.delta is not None and len(res.dec_peak_times) >= 2:
+            self.p.plot(
+                res.dec_peak_times - self._t0,
+                res.dec_peak_values,
+                pen=None,
+                symbol="o",
+                symbolSize=15,
+                symbolBrush=None,
+                symbolPen=pg.mkPen(AQUA, width=2),
+                name=f"peaks used for ζ ({res.dec_n + 1})",
+            )
 
     def show_sine(self, run: Run, res) -> None:
         self._base(run, "Sinusoidal response: least-squares fit over whole cycles (Sec. 6.4)")
@@ -389,7 +397,12 @@ class RunPlot(QtWidgets.QWidget):
         self._vmark(res.t1 - self._t0, "fit end")
         tt = np.linspace(res.t0, res.t1, 2000)
         w = 2 * math.pi * res.f
-        fit = res.x_offset + res.x_amp * np.sin(w * (tt - res.t0) + math.radians(res.x_phase_deg))
+        t_mid = 0.5 * (res.t0 + res.t1)
+        fit = (
+            res.x_offset
+            + res.x_drift_mm_s * (tt - t_mid)
+            + res.x_amp * np.sin(w * (tt - res.t0) + math.radians(res.x_phase_deg))
+        )
         self.p.plot(tt - self._t0, fit, pen=pg.mkPen(AQUA, width=2, style=QtCore.Qt.PenStyle.DashLine), name="fit of x")
 
     def _on_mouse(self, pos) -> None:

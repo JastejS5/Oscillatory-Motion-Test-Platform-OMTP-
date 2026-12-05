@@ -58,6 +58,14 @@ constexpr float MAX_SPEED_MM_S = 450.0f;   // raised 2026-12-02 (was 300); conce
 // Wall acceleration limit. Set by calibration.
 constexpr float MAX_ACCEL_MM_S2 = 8000.0f;  // raised 2026-12-02 (was 2000); motor handled it
 
+// Step-response ceilings. Only the step move A -> B may go above MAX_SPEED_MM_S /
+// MAX_ACCEL_MM_S2; the UI picks its speed and acceleration up to these
+// (START <mm/s> <mm/s^2>). Jog, positioning moves, sine and ramp keep the MAX_ limits.
+// Lost steps at these values make the wall position wrong: check the wall returns to
+// its mark (Calibration 4) after trying a new speed / acceleration.
+constexpr float STEP_MAX_SPEED_MM_S = 1000.0f;   // added 2026-12-05 for trial and error
+constexpr float STEP_MAX_ACCEL_MM_S2 = 30000.0f;
+
 // Speed used by the jog arrows.
 constexpr float JOG_SPEED_MM_S = 20.0f;
 

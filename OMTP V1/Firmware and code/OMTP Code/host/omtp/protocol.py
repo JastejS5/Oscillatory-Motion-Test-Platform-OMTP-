@@ -8,7 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import IntEnum, IntFlag
 
-PROTOCOL_VERSION = 4  # v2: USB mouse sensor (ESP32-S3); v3: CHIRP frequency ramp; v4: SENSOR MOUSE|TOF
+PROTOCOL_VERSION = 5  # v2: USB mouse sensor (ESP32-S3); v3: CHIRP frequency ramp; v4: SENSOR MOUSE|TOF;
+#                       v5: START [speed] [accel] up to STEP_MAX_SPEED_MM_S / STEP_MAX_ACCEL_MM_S2
 
 
 class MotionState(IntEnum):
@@ -260,6 +261,16 @@ def cmd_goto(x_mm: float, speed_mm_s: float | None = None) -> str:
 
 def cmd_step(a_mm: float, b_mm: float) -> str:
     return f"STEP {_num(a_mm)} {_num(b_mm)}"
+
+
+def cmd_start(speed_mm_s: float | None = None, accel_mm_s2: float | None = None) -> str:
+    """Execute the armed step (v5: optional speed and acceleration, default MAX_SPEED / MAX_ACCEL)."""
+    s = "START"
+    if speed_mm_s:
+        s += f" {_num(speed_mm_s)}"
+        if accel_mm_s2:
+            s += f" {_num(accel_mm_s2)}"
+    return s
 
 
 def cmd_sine(amp_mm: float, f_hz: float, cycles: int | None = None) -> str:

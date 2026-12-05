@@ -144,9 +144,10 @@ float clampSpeed(const char* param, float v) {
 }
 
 // Speed / acceleration for the ramp generator, never above the limits (FW-18).
-void configureRamp(float speed_mm_s, float accel_mm_s2) {
-  float v = fminf(speed_mm_s, MAX_SPEED_MM_S);
-  float a = fminf(accel_mm_s2, MAX_ACCEL_MM_S2);
+// Only the step move passes the higher STEP_MAX_ ceilings.
+void configureRamp(float speed_mm_s, float accel_mm_s2, float vmax = MAX_SPEED_MM_S, float amax = MAX_ACCEL_MM_S2) {
+  float v = fminf(speed_mm_s, vmax);
+  float a = fminf(accel_mm_s2, amax);
   uint32_t hz = (uint32_t)(v * STEPS_PER_MM);  // truncation: never above the limit
   uint32_t acc = (uint32_t)(a * STEPS_PER_MM);
   if (hz < 1) hz = 1;
@@ -155,10 +156,11 @@ void configureRamp(float speed_mm_s, float accel_mm_s2) {
   s_stepper->setAcceleration((int32_t)acc);
 }
 
-bool startMoveTo(int32_t target, float speed_mm_s, float accel_mm_s2) {
+bool startMoveTo(int32_t target, float speed_mm_s, float accel_mm_s2, float vmax = MAX_SPEED_MM_S,
+                 float amax = MAX_ACCEL_MM_S2) {
   if (target > TRAVEL_LIMIT_STEPS) target = TRAVEL_LIMIT_STEPS;  // belt and braces
   if (target < -TRAVEL_LIMIT_STEPS) target = -TRAVEL_LIMIT_STEPS;
-  configureRamp(speed_mm_s, accel_mm_s2);
+  configureRamp(speed_mm_s, accel_mm_s2, vmax, amax);
   MoveResultCode rc = s_stepper->moveTo(target);
   if (rc != MOVE_OK) {
     postLine("EVT FAULT code=MOVE_REJECTED detail=%s", toString(rc));
@@ -586,20 +588,37 @@ void cmdStep(const MotionCommand& c) {
   }
 }
 
-void cmdStart() {
+void cmdStart(const MotionCommand& c) {
   if (s_state != MotionState::STEP_ARMED) {
     postLine("ERR START NOT_ARMED state=%s", motionStateName(s_state));
     return;
   }
   if (!requireEnabled("START") || !requireZero("START")) return;
-  // FW-6: move to B at MAX_SPEED_MM_S and MAX_ACCEL_MM_S2.
-  if (!startMoveTo(s_stepB, MAX_SPEED_MM_S, MAX_ACCEL_MM_S2)) {
+  // FW-6: move to B, by default at MAX_SPEED_MM_S and MAX_ACCEL_MM_S2; the host may
+  // choose its own speed / acceleration up to the step ceilings (protocol v5).
+  float v = MAX_SPEED_MM_S;
+  float a = MAX_ACCEL_MM_S2;
+  if (c.nargs >= 1) v = c.arg[0];
+  if (c.nargs >= 2) a = c.arg[1];
+  if (!(v > 0.0f) || !(a > 0.0f)) {
+    postLine("ERR START BAD_ARGS detail=SPEED_AND_ACCEL_MUST_BE_POSITIVE");
+    return;
+  }
+  if (v > STEP_MAX_SPEED_MM_S) {
+    postLine("EVT CLAMP param=speed requested=%.4f applied=%.4f reason=STEP_MAX_SPEED", v, STEP_MAX_SPEED_MM_S);
+    v = STEP_MAX_SPEED_MM_S;
+  }
+  if (a > STEP_MAX_ACCEL_MM_S2) {
+    postLine("EVT CLAMP param=accel requested=%.4f applied=%.4f reason=STEP_MAX_ACCEL", a, STEP_MAX_ACCEL_MM_S2);
+    a = STEP_MAX_ACCEL_MM_S2;
+  }
+  if (!startMoveTo(s_stepB, v, a, STEP_MAX_SPEED_MM_S, STEP_MAX_ACCEL_MM_S2)) {
     postLine("ERR START INTERNAL");
     return;
   }
   setState(MotionState::STEP_MOVING);
   postLine("EVT STEP_START t_us=%lld a=%.4f b=%.4f speed=%.4f accel=%.4f", nowUs(), stepsToMm(s_stepA),
-           stepsToMm(s_stepB), MAX_SPEED_MM_S, MAX_ACCEL_MM_S2);
+           stepsToMm(s_stepB), v, a);
   postLine("OK START");
 }
 
@@ -795,7 +814,7 @@ void handleCommand(const MotionCommand& c) {
     case MotionCmd::JOG: cmdJog(c); break;
     case MotionCmd::GOTO: cmdGoto(c); break;
     case MotionCmd::STEP: cmdStep(c); break;
-    case MotionCmd::START: cmdStart(); break;
+    case MotionCmd::START: cmdStart(c); break;
     case MotionCmd::SINE: cmdSine(c); break;
     case MotionCmd::CHIRP: cmdChirp(c); break;
     case MotionCmd::STOP: cmdStop(c); break;

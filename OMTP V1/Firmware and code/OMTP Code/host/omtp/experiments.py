@@ -211,10 +211,20 @@ class StepExperiment(Experiment):
         threshold_mm: float = 0.05,
         max_record_s: float = 30.0,
         min_record_s: float = 3.0,
+        speed_mm_s: float | None = None,
+        accel_mm_s2: float | None = None,
     ):
         super().__init__(link)
         self.a = a_mm
         self.b = b_mm
+        # step speed / acceleration (None = the firmware's MAX_SPEED / MAX_ACCEL);
+        # the firmware clamps them to STEP_MAX_SPEED_MM_S / STEP_MAX_ACCEL_MM_S2
+        self.speed = speed_mm_s
+        self.accel = accel_mm_s2
+        # damping method for the analysis: 'decrement' | 'friction' | 'po', and the
+        # number of ringing peaks used (None = all); changeable afterwards (reanalyse)
+        self.damping = "decrement"
+        self.decrement_peaks: int | None = None
         self.mass_kg = mass_kg
         self.threshold_mm = threshold_mm
         self.max_record_s = max_record_s
@@ -239,7 +249,11 @@ class StepExperiment(Experiment):
         self._i0 = max(0, self.buffer.total - 1000)  # keep ~1 s before the step for x0
         self.phase = StepPhase.STEPPING
         self.status = "Stepping to B..."
-        self._send(P.CMD_START)
+        cfg = self.link.config
+        if cfg is not None and cfg.protocol_version >= 5:
+            self._send(P.cmd_start(self.speed, self.accel))
+        else:  # older firmware: START takes no arguments (MAX_SPEED / MAX_ACCEL)
+            self._send(P.CMD_START)
 
     def finish_now(self) -> None:
         if self.phase in (StepPhase.STEPPING, StepPhase.RINGING):
@@ -265,6 +279,10 @@ class StepExperiment(Experiment):
             elif msg.name == "STEP_START":
                 t = msg.get_int("t_us")
                 self.t_start_evt = t * 1e-6 if t is not None else None
+                # what the firmware actually used (after any clamp)
+                for key, name in (("speed", "speed_mm_s"), ("accel", "accel_mm_s2")):
+                    if key in msg.fields:
+                        self.params[name] = float(msg.fields[key])
             elif msg.name == "STEP_DONE":
                 t = msg.get_int("t_us")
                 self.t_done = t * 1e-6 if t is not None else self._latest_t()
@@ -291,6 +309,18 @@ class StepExperiment(Experiment):
     def _analyse(self) -> None:
         self.run = self._record()
         self.phase = StepPhase.DONE
+        self.reanalyse()
+        self.done = True
+
+    def reanalyse(self, damping: str | None = None, decrement_peaks: int | None | str = "keep") -> None:
+        """(Re)run the analysis on the recorded run, e.g. with another damping method."""
+        if damping is not None:
+            self.damping = damping
+        if decrement_peaks != "keep":
+            self.decrement_peaks = decrement_peaks
+        if self.run is None:
+            return
+        self.params.update({"damping": self.damping, "decrement_peaks": self.decrement_peaks or "all"})
         try:
             self.result = analyze_step_response(
                 self.run.t,
@@ -300,13 +330,16 @@ class StepExperiment(Experiment):
                 self.b,
                 self.mass_kg,
                 peak_threshold_mm=self.threshold_mm,
+                damping=self.damping,
+                decrement_peaks=self.decrement_peaks,
             )
             self.result.warnings.extend(self.notes)
+            self.error = None
             self.status = "Done."
         except ValueError as exc:
+            self.result = None
             self.error = str(exc)
             self.status = f"Analysis failed: {exc}"
-        self.done = True
 
 
 # ======================================================================

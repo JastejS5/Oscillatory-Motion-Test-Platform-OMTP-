@@ -1,7 +1,9 @@
 """Section 6.4: sinusoidal response and phase.
 
 Over an integer number of steady-state cycles, x_cmd(t) and x(t) are each
-least-squares fitted to a*sin(wt) + b*cos(wt) (+ offset) at the known w.
+least-squares fitted to a*sin(wt) + b*cos(wt) + offset + slope*t at the known w.
+The slope term takes up any slow sensor drift (e.g. what is left of a mouse
+direction bias, see mousecorr.py) so it cannot leak into amplitude and phase.
 The amplitude ratio gives X/Xin; the difference of the fitted phases gives the
 raw phase of the cart relative to the commanded wall motion. The UI corrects
 the dominant, predictable sensor delay:
@@ -52,19 +54,22 @@ def wrap_phase(deg: float, lower: float = -270.0) -> float:
 class SineFit:
     amplitude: float
     phase_deg: float  # y = A sin(w t + phase)
-    offset: float
+    offset: float  # value at the middle of the fitted span
     a: float
     b: float
     rms_residual: float
+    slope: float = 0.0  # drift per unit time
+    t_mid: float = 0.0
 
 
 def fit_sinusoid(t, y, f: float) -> SineFit:
-    """Least-squares fit of y(t) = a sin(wt) + b cos(wt) + c at the known frequency."""
+    """Least-squares fit of y(t) = a sin(wt) + b cos(wt) + c + d (t - t_mid) at the known frequency."""
     t, y = as_arrays(t, y)
     w = 2 * math.pi * f
-    M = np.column_stack([np.sin(w * t), np.cos(w * t), np.ones_like(t)])
+    t_mid = 0.5 * (float(t[0]) + float(t[-1]))
+    M = np.column_stack([np.sin(w * t), np.cos(w * t), np.ones_like(t), t - t_mid])
     coef, *_ = np.linalg.lstsq(M, y, rcond=None)
-    a, b, c = (float(v) for v in coef)
+    a, b, c, d = (float(v) for v in coef)
     resid = y - M @ coef
     return SineFit(
         amplitude=math.hypot(a, b),
@@ -73,6 +78,8 @@ def fit_sinusoid(t, y, f: float) -> SineFit:
         a=a,
         b=b,
         rms_residual=float(np.sqrt(np.mean(resid**2))),
+        slope=d,
+        t_mid=t_mid,
     )
 
 
@@ -107,8 +114,9 @@ class SineResult:
     xcmd_offset: float = 0.0
     x_rms_residual: float = 0.0
     xcmd_rms_residual: float = 0.0
-    x_phase_deg: float = 0.0  # fitted phases, relative to t0 (x = X sin(w (t - t0) + phase) + offset)
+    x_phase_deg: float = 0.0  # fitted phases, relative to t0 (x = X sin(w (t - t0) + phase) + offset + drift (t - t_mid))
     xcmd_phase_deg: float = 0.0
+    x_drift_mm_s: float = 0.0  # slow drift of x over the fit (sensor creep)
 
     @property
     def distortion(self) -> float:
@@ -128,6 +136,7 @@ class SineResult:
             "phase model [deg]": self.phase_model_deg,
             "X/Xin model": self.ratio_model,
             "fit residual / X": self.distortion,
+            "x drift [mm/s]": self.x_drift_mm_s,
         }
 
 
@@ -171,6 +180,7 @@ def analyze_sine(
         xcmd_rms_residual=fc.rms_residual,
         x_phase_deg=fx.phase_deg,
         xcmd_phase_deg=fc.phase_deg,
+        x_drift_mm_s=fx.slope,
     )
     if model is not None:
         mag, ph = model.frequency_response(f)
