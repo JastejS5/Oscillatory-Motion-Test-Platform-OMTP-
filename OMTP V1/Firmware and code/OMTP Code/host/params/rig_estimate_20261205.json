@@ -91,5 +91,10 @@
     }
   },
   "notes": "Starting estimate from the four 20/30 mm step runs of 2026-12-05 (PC mouse). m_cart_kg is ASSUMED (0.5 kg): weigh the cart and set it, then re-identify (k and c scale with the mass). k1/k2 come from the step gain, which the uncorrected mouse direction bias (~1.1-1.5 %) pulls down (G0 0.40 here; about 0.52 after a rough correction): calibrate the bias (Calibration step 6) and re-identify. c and Fc are from the viscous + Coulomb fit of the step tails.",
-  "modified": "2026-12-05T22:38:59"
+  "modified": "2026-12-05T22:38:59",
+  "evidence": {
+    "measured_peak_ratio": 22.4,
+    "measured_peak_f_Hz": 5.6,
+    "source": "user sweep at 1.1 mm on the PC, 2026-12-05 (Bode screenshot: about +27 dB at 5.6 Hz)"
+  }
 }

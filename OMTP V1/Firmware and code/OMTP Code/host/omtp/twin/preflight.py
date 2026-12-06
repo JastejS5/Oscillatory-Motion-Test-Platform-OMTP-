@@ -77,13 +77,21 @@ def _torque_reason(margin, reasons: list, where: str) -> None:
         reasons.append(("warn", f"{where}: torque margin only {margin:.2f}"))
 
 
-def _sine_point(f, amp, plants, actuator, cfg) -> dict:
-    """Steady-state cart amplitude (larger of M1, M2), wall force, torque margin at one frequency."""
+def _sine_point(f, amp, plants, actuator, cfg, measured_peak_ratio: float | None = None) -> dict:
+    """Steady-state cart amplitude, wall force, torque margin at one frequency.
+
+    Amplitude: the larger of M1 (linear) and M2 (describing function). TW-A13: when a
+    measured sweep shows M1 over-predicting the resonant peak (measured_peak_ratio given),
+    M2 is used, but never less than measured_peak_ratio x amplitude."""
     w = 2 * math.pi * f
     pl1, pl2 = plants
     x1 = df_response(pl1, f, amp, friction=False)
     x2 = df_response(pl2, f, amp, friction=True)
-    X = max(x1["X_mm"], x2["X_mm"] if x2["X_mm"] is not None else 0.0)
+    x2a = x2["X_mm"] if x2["X_mm"] is not None else 0.0
+    if measured_peak_ratio:
+        X = max(x2a, min(x1["X_mm"], measured_peak_ratio * amp))
+    else:
+        X = max(x1["X_mm"], x2a)
     H = complex(x1["ratio"] * math.cos(math.radians(x1["phase_deg"])),
                 x1["ratio"] * math.sin(math.radians(x1["phase_deg"])))
     m_wall = float(actuator.get("m_wall_kg", 0.0) or 0.0)
@@ -113,6 +121,12 @@ def preflight_action(name: str, pos: list, kw: dict, params: ParamSet | None, cf
         cart_limit = cfg.travel_limit_mm
     else:
         plants = (params.plant(config, friction=False), params.plant(config))
+        ev = (params.data.get("evidence") or {}).get("measured_peak_ratio")
+        m1_peak = plants[0].G0 / (2 * plants[0].zeta) if plants[0].zeta > 0 else float("inf")
+        # TW-A13: measured evidence that M1 over-predicts the peak -> M2 near resonance
+        peak_ev = float(ev) if ev and m1_peak > float(ev) else None
+        if peak_ev:
+            pred["amplitude_model"] = f"M2 (measured peak ratio {peak_ev:.3g} < M1's {m1_peak:.3g})"
         cl = params.get("cart_travel_limit_mm")
         cart_limit = cl if cl and cl > 0 else cfg.travel_limit_mm
     actuator = params.actuator() if params else {}
@@ -121,10 +135,11 @@ def preflight_action(name: str, pos: list, kw: dict, params: ParamSet | None, cf
         a, b = float(pos[0]), float(pos[1])
         v = float(kw.get("speed") or cfg.max_speed_mm_s)
         acc = float(kw.get("accel") or cfg.max_accel_mm_s2)
-        for which, val, lim in (("speed", v, cfg.step_max_speed_mm_s), ("accel", acc, cfg.step_max_accel_mm_s2)):
+        acc_lim = cfg.step_max_accel_neg_mm_s2 if b < a else cfg.step_max_accel_mm_s2  # -x: against the spring
+        for which, val, lim in (("speed", v, cfg.step_max_speed_mm_s), ("accel", acc, acc_lim)):
             if val > lim:
                 reasons.append(("warn", f"step {which} {val:g} will be clamped to {lim:g} by the firmware"))
-        v, acc = min(v, cfg.step_max_speed_mm_s), min(acc, cfg.step_max_accel_mm_s2)
+        v, acc = min(v, cfg.step_max_speed_mm_s), min(acc, acc_lim)
         for p in (a, b):
             if abs(p) > cfg.travel_limit_mm:
                 reasons.append(("warn", f"wall position {p:g} mm will be clamped to the travel limit"))
@@ -169,7 +184,7 @@ def preflight_action(name: str, pos: list, kw: dict, params: ParamSet | None, cf
             if a < amp:
                 reasons.append(("warn", f"{f:.3g} Hz: amplitude {amp:g} -> {a:.3g} mm ({why})"))
             if plants:
-                pts.append(_sine_point(f, a, plants, actuator, cfg))
+                pts.append(_sine_point(f, a, plants, actuator, cfg, peak_ev))
             else:
                 pts.append({"f_Hz": f, "amp_mm": a})
             ramp = cfg.sine_ramp_cycles / f
@@ -204,7 +219,7 @@ def preflight_action(name: str, pos: list, kw: dict, params: ParamSet | None, cf
         duration = prof.duration_s
         fs = np.linspace(min(f0, f1), max(f0, f1), 80)
         if plants:
-            pts = [_sine_point(f, prof.amp(f), plants, actuator, cfg) for f in fs]
+            pts = [_sine_point(f, prof.amp(f), plants, actuator, cfg, peak_ev) for f in fs]
             peak = max(p["cart_amp_mm"] for p in pts) * 1.1
             pred.update({"cart_peak_mm": peak, "f_at_peak_Hz": float(fs[int(np.argmax([p['cart_amp_mm'] for p in pts]))])})
             _cart_check(peak, cart_limit, reasons)

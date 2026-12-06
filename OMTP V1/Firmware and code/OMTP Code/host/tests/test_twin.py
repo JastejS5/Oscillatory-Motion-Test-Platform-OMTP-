@@ -205,8 +205,8 @@ def test_T7_cli_json_envelopes_and_exit_codes(tmp_path, capsys, monkeypatch):
     assert code == 1 and env["ok"] is False and env["error"]["code"] == "USAGE"
     code, env = _twin(["replay", str(tmp_path / "missing.csv"), "--params", "t7"], capsys)
     assert code == 2 and env["error"]["code"] == "INPUT_NOT_FOUND"
-    code, env = _twin(["params", "set", "t7", "cart_travel_limit_mm=30", "--source", "bench"], capsys)
-    code, env = _twin(["preflight", "step 0 60 speed=1000 accel=30000", "--params", "t7"], capsys)
+    code, env = _twin(["params", "set", "t7", "cart_travel_limit_mm=15", "--source", "bench"], capsys)
+    code, env = _twin(["preflight", "step 0 35 speed=1000 accel=15000", "--params", "t7"], capsys)
     assert code == 4 and env["summary"]["verdict"] == "refuse"
     # every command is documented
     doc = (HOST.parent / "docs" / "TWIN.md").read_text(encoding="utf-8")
@@ -240,10 +240,10 @@ def test_T9_preflight_refuses_over_travel_and_passes_otherwise():
     from omtp.twin.preflight import preflight
 
     ps = emu_params(c=1.0, fc=0.1)
-    ps.set("cart_travel_limit_mm", 40.0, "bench")  # the cart's own travel (bench measurement)
-    ok = preflight("step 0 20 speed=800 accel=10000; sine 3 2", ps)
+    ps.set("cart_travel_limit_mm", 30.0, "bench")  # the cart's own travel (bench measurement)
+    ok = preflight("step 0 10 speed=800 accel=10000; sine 3 2", ps)
     assert ok["verdict"] == "pass", ok
-    bad = preflight("step 0 20 speed=800 accel=10000; step 0 60 speed=1000 accel=30000", ps)
+    bad = preflight("step 0 10 speed=800 accel=10000; step 0 35 speed=1000 accel=15000", ps)
     assert bad["verdict"] == "refuse"
     assert bad["actions"][0]["verdict"] == "pass"
     assert any("travel limit" in r["text"] for r in bad["actions"][1]["reasons"])

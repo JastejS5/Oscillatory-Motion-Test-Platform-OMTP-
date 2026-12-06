@@ -17,7 +17,7 @@ ESP32-S3 but has not yet run on hardware.
 | FW-3 reject/clamp + report | `motion.cpp` `clampPosition`, `clampSpeed`, `cmdSine` (EVT CLAMP) | T `test_clamps_are_reported` |
 | FW-4 jog, stop at limit, hold on release | `motion.cpp` `cmdJog`, `update()` (EVT LIMIT) | T `test_jog_stops_at_limit`, `test_jog_release_holds` |
 | FW-5 enable; zero invalid when disabled | `motion.cpp` `cmdEnable`, `requireZero`, `driverOutput` | T `test_motion_requires_enable_and_zero`, `test_estop_disables_and_invalidates_zero` |
-| FW-6 step A→B (default max speed/accel; v5: chosen speed/accel up to STEP_MAX_*) | `motion.cpp` `cmdStep`, `cmdStart(c)`, `armStep`; config.h `STEP_MAX_SPEED_MM_S` / `STEP_MAX_ACCEL_MM_S2` | T `test_step_experiment`, `test_step_speed_and_accel_chosen_up_to_step_ceilings` |
+| FW-6 step A→B (default max speed/accel; v5: chosen speed/accel up to STEP_MAX_*; v7: toward −x, against the spring, up to STEP_MAX_ACCEL_NEG_MM_S2) | `motion.cpp` `cmdStep`, `cmdStart(c)`, `armStep`; config.h `STEP_MAX_SPEED_MM_S` / `STEP_MAX_ACCEL_MM_S2` | T `test_step_experiment`, `test_step_speed_and_accel_chosen_up_to_step_ceilings` |
 | FW-7 sine with ramped envelope | `motion.cpp` `envelope`, `feedSine`, `beginRampDown` (moveTimed streaming) | T `test_sine_envelope_respects_limits`, `test_stop_during_ramp_up_is_smooth` |
 | FW-8 amplitude limit | `motion.cpp` `cmdSine` (+ `SINE_LIMIT_MARGIN`) | T `test_max_sine_amplitude_matches_fw8`, `test_clamps_are_reported` |
 | FW-9 controlled stop | `motion.cpp` `cmdStop` (`stopMove` / envelope ramp-down) | T `test_stop_during_ramp_up_is_smooth` |
@@ -120,3 +120,28 @@ ESP32-S3 but has not yet run on hardware.
 | TW-A12/A13 preflight (mandatory before real scripted runs, exit 4) | `twin/preflight.py`, `omtp_cli.py` | T `test_T9…` |
 | TW-U1–U8 Twin tab: parameters, model controls, time / frequency / s-plane / virtual sensors / animation, export | `ui/twin_panel.py` | T `test_twin_tab`, S (screenshots) |
 | Not implemented (P3): TW-M10 rotor model, TW-M11 DC-motor block, TW-M12 belt compliance, TW-A11 constant-response sweep, TW-U9 trajectory upload | — | — |
+
+## Web digital twin (OMTP-WEBTWIN-REQ Rev. 1.0) — `OMTP Digital Twin/README.md`
+
+All paths relative to `OMTP Digital Twin/`. T = `tests/tests.html` / `tests/run_browser_tests.py` (Playwright, Chrome), S = screenshots (`tests/screenshots/`), C = `tests/UI_CHECKLIST.md`.
+
+| Requirement | Where | Verified |
+|---|---|---|
+| W-G1/G2/G9 one file, file://, no network, < 10 MB, interactive < 2 s | `build/build.py` (inlines, checks), `OMTP_Digital_Twin.html` (1.35 MB) | T W-T7, W-G9 |
+| W-G3 no machine control | no serial / network code (build check) | T W-T7 |
+| W-G4/G5 readable maths, own RK4, exact ZOH as a check only | `src/model/*.js` (equation headers), `solvers.js` | T W-T1, W-T2 |
+| W-G6 Python twin is the reference | `build/export_golden.py`, `tests/golden/` | T W-T1, W-T3, W-T4, W-T6 |
+| W-G7/G8 units, simulated / measured / estimate styling, "not reliably identifiable" | `ui/plot.js` (series kinds), tabs | S, C |
+| W-B1–B4 build, pack with provenance, hand-written canvas plots, MathML | `build/`, `ui/plot.js`, `ui/tabs/tab6_equations.js` | T |
+| W-U1–U9 layout, themes, plots (crosshair, zoom, legend, PNG/CSV), parameter rows with badges, tour, scenarios, keyboard, inline notes | `ui/app.js`, `ui/widgets.js`, `ui/plot.js`, `ui/tour.js`, `styles.css` | T (scenarios, tour, keys, export), C |
+| W-A1–A7 to-scale animation, live RK4 in requestAnimationFrame, engaged/disengaged, ghost cart, stuck / end-stop / proof-mass cues, exaggeration, readouts | `ui/anim.js`, `ui/app.js`, `model/sim.js` | T W-A2 (live = compute), W-T8 |
+| W-M1–M4 cart, presets (OMTP ±100 g, damper, OSCAR ID 1), damping cases, friction off / equivalent viscous / Coulomb + stiction / smooth, initial conditions | `model/params.js`, `cart.js`, `solvers.js`, tab 1 | T W-T1 |
+| W-M5–M7 actuator selector, step / sine / chirp / replay inputs with firmware limits, rotor model, torque check | `model/actuator_stepper.js`, `sim.js`, tab 2 | T (trapezoid golden), S |
+| W-M8–M10 DC motor alone (1st order, full) and connected (open loop, load feedback, end stop) | `model/actuator_dcmotor.js`, `sim.js`, tab 2 | T W-M8, W-M9 |
+| W-M11–M16 FRFs, pointwise readout + table, likely order, s-plane, describing function, simulated sweep | `model/frf.js`, tab 3 | T W-T3, W-T4 |
+| W-M17–M21 virtual accelerometer, RC filter, measured acceleration + noise floor, real vs reported demo, friction studies | `model/sensors.js`, `identify.js`, tab 4 | T W-T5, W-M17, W-M21 |
+| W-D1–D8 embedded runs, CSV import, overlay / residual / metrics, ladder (Python + live), validation table, cross-validation, mass scaling, estimation table | `build/pack_data.py`, tab 5 | T W-T6, W-D2, W-D7 |
+| W-E1–E4 equations, SVG FBDs, mapping, assumptions | tab 6 | S |
+| W-N1–N4 h ≤ 1/(50 f_max), stick-slip as Python, deterministic, 10 s record < 100 ms | `model/solvers.js`, `sim.js` | T W-N3, W-N4 |
+| W-R1–R3 README + About, old-browser line, export view | `README.md`, `src/index.html`, `ui/app.js` | T W-R3 |
+| W-T8 ≥ 50 fps for 60 s | `tests/run_browser_tests.py --fps-seconds 60 --headed` | headless 165 fps (not vsync-limited); headed run pending |

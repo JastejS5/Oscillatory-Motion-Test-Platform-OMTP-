@@ -1,0 +1,850 @@
+{
+ "runs": [
+  {
+   "run": "omtp_step_20261206_022505.csv",
+   "path": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/data/runs/omtp_step_20261206_022505.csv",
+   "kind": "step",
+   "tags": {
+    "config": "nominal",
+    "role": "test",
+    "note": "home offset 43 mm; +35 mm at 15000 mm/s^2, -35 mm (against the spring) at 10000 mm/s^2",
+    "session": "S5",
+    "source": "rig"
+   },
+   "levels": {
+    "M0": {
+     "level": "M0",
+     "blocks": {
+      "level": "M0",
+      "parameter_basis": "bench",
+      "friction": false,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": false,
+      "delay": false,
+      "quant": false,
+      "poll": false,
+      "bias": false,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": 0.0,
+     "pre_window_s": [
+      1193.431773,
+      1193.931771
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {},
+     "time": {
+      "window_s": [
+       1192.920773,
+       1201.040769
+      ],
+      "n_samples": 8121,
+      "rms_residual_mm": 5.612076307753261,
+      "max_residual_mm": 12.694230658430154,
+      "mean_residual_mm": 0.4203328217894191,
+      "nrmse_pct": 17.605409253547265,
+      "r2": 0.2820345830966501
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.559678938350634,
+       "zeta": 0.052656568180658544,
+       "PO_pct": 73.91256716859382,
+       "tp_s": 0.1434985000000779,
+       "final_value_mm": 18.256300000000003,
+       "G": 0.5216085714285715,
+       "zeta_viscous": 0.0024240881635205786
+      },
+      "model": {
+       "fd_Hz": 5.6022594749896095,
+       "zeta": 0.0038375371010969848,
+       "PO_pct": 76.6941859008696,
+       "tp_s": 0.1354805596110964,
+       "final_value_mm": 18.686310278742535,
+       "G": 0.5338945793926438,
+       "zeta_viscous": 0.0038298572084678457
+      },
+      "errors": {
+       "fd_Hz_error": 0.0425805366389751,
+       "fd_Hz_error_pct": 0.7658812156445725,
+       "zeta_error": -0.04881903107956156,
+       "zeta_error_pct": -92.7121397506749,
+       "PO_pct_error": 2.781618732275774,
+       "tp_s_error": -0.008017940388981515,
+       "final_value_mm_error": 0.4300102787425324,
+       "G_error": 0.01228600796407231,
+       "zeta_viscous_error": 0.0014057690449472671
+      }
+     }
+    },
+    "M1": {
+     "level": "M1",
+     "blocks": {
+      "level": "M1",
+      "parameter_basis": "value",
+      "friction": false,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": false,
+      "delay": false,
+      "quant": false,
+      "poll": false,
+      "bias": false,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": 0.0,
+     "pre_window_s": [
+      1193.431773,
+      1193.931771
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {},
+     "time": {
+      "window_s": [
+       1192.920773,
+       1201.040769
+      ],
+      "n_samples": 8121,
+      "rms_residual_mm": 5.612076307753261,
+      "max_residual_mm": 12.694230658430154,
+      "mean_residual_mm": 0.4203328217894191,
+      "nrmse_pct": 17.605409253547265,
+      "r2": 0.2820345830966501
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.559678938350634,
+       "zeta": 0.052656568180658544,
+       "PO_pct": 73.91256716859382,
+       "tp_s": 0.1434985000000779,
+       "final_value_mm": 18.256300000000003,
+       "G": 0.5216085714285715,
+       "zeta_viscous": 0.0024240881635205786
+      },
+      "model": {
+       "fd_Hz": 5.6022594749896095,
+       "zeta": 0.0038375371010969848,
+       "PO_pct": 76.6941859008696,
+       "tp_s": 0.1354805596110964,
+       "final_value_mm": 18.686310278742535,
+       "G": 0.5338945793926438,
+       "zeta_viscous": 0.0038298572084678457
+      },
+      "errors": {
+       "fd_Hz_error": 0.0425805366389751,
+       "fd_Hz_error_pct": 0.7658812156445725,
+       "zeta_error": -0.04881903107956156,
+       "zeta_error_pct": -92.7121397506749,
+       "PO_pct_error": 2.781618732275774,
+       "tp_s_error": -0.008017940388981515,
+       "final_value_mm_error": 0.4300102787425324,
+       "G_error": 0.01228600796407231,
+       "zeta_viscous_error": 0.0014057690449472671
+      }
+     }
+    },
+    "M2": {
+     "level": "M2",
+     "blocks": {
+      "level": "M2",
+      "parameter_basis": "value",
+      "friction": true,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": false,
+      "delay": false,
+      "quant": false,
+      "poll": false,
+      "bias": false,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": 0.0,
+     "pre_window_s": [
+      1193.431773,
+      1193.931771
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {},
+     "time": {
+      "window_s": [
+       1192.920773,
+       1201.040769
+      ],
+      "n_samples": 8121,
+      "rms_residual_mm": 0.6899131416876958,
+      "max_residual_mm": 4.918331362878016,
+      "mean_residual_mm": 0.20382439898998123,
+      "nrmse_pct": 2.16429758662263,
+      "r2": 0.9891496130670727
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.559678938350634,
+       "zeta": 0.052656568180658544,
+       "PO_pct": 73.91256716859382,
+       "tp_s": 0.1434985000000779,
+       "final_value_mm": 18.256300000000003,
+       "G": 0.5216085714285715,
+       "zeta_viscous": 0.0024240881635205786
+      },
+      "model": {
+       "fd_Hz": 5.598421688331119,
+       "zeta": 0.053477930503161825,
+       "PO_pct": 76.72184513706752,
+       "tp_s": 0.1364675143693148,
+       "final_value_mm": 18.383594094107703,
+       "G": 0.5252455455459344,
+       "zeta_viscous": 0.003835937010479986
+      },
+      "errors": {
+       "fd_Hz_error": 0.03874274998048488,
+       "fd_Hz_error_pct": 0.6968522896751754,
+       "zeta_error": 0.0008213623225032801,
+       "zeta_error_pct": 1.5598478041434105,
+       "PO_pct_error": 2.809277968473694,
+       "tp_s_error": -0.007030985630763098,
+       "final_value_mm_error": 0.12729409410770032,
+       "G_error": 0.0036369741173628567,
+       "zeta_viscous_error": 0.0014118488469594074
+      }
+     }
+    },
+    "M3": {
+     "level": "M3",
+     "blocks": {
+      "level": "M3",
+      "parameter_basis": "value",
+      "friction": true,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": true,
+      "delay": true,
+      "quant": true,
+      "poll": true,
+      "bias": true,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": 0.0,
+     "pre_window_s": [
+      1193.431773,
+      1193.931771
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {
+      "delay_s": 0.003,
+      "mouse_bias": 0.0,
+      "poll_s": 0.001,
+      "quantum_mm": 0.03175
+     },
+     "time": {
+      "window_s": [
+       1192.920773,
+       1201.040769
+      ],
+      "n_samples": 8121,
+      "rms_residual_mm": 0.5027073204676037,
+      "max_residual_mm": 3.651249999999999,
+      "mean_residual_mm": 0.19677441201822493,
+      "nrmse_pct": 1.5770220549851106,
+      "r2": 0.9942391467867228
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.559678938350634,
+       "zeta": 0.052656568180658544,
+       "PO_pct": 73.91256716859382,
+       "tp_s": 0.1434985000000779,
+       "final_value_mm": 18.256300000000003,
+       "G": 0.5216085714285715,
+       "zeta_viscous": 0.0024240881635205786
+      },
+      "model": {
+       "fd_Hz": 5.598761682283751,
+       "zeta": 0.05343245555850767,
+       "PO_pct": 76.72204088920408,
+       "tp_s": 0.13943277386647424,
+       "final_value_mm": 18.38325,
+       "G": 0.5252357142857143,
+       "zeta_viscous": 0.0038320376647880505
+      },
+      "errors": {
+       "fd_Hz_error": 0.039082743933116504,
+       "fd_Hz_error_pct": 0.7029676419536379,
+       "zeta_error": 0.0007758873778491229,
+       "zeta_error_pct": 1.4734864132944323,
+       "PO_pct_error": 2.8094737206102565,
+       "tp_s_error": -0.004065726133603675,
+       "final_value_mm_error": 0.12694999999999723,
+       "G_error": 0.0036271428571427178,
+       "zeta_viscous_error": 0.001407949501267472
+      }
+     },
+     "torque": {
+      "F_wall_max_N": 9.603696600369702,
+      "torque_max_Nm": 0.061139031436146754,
+      "wall_speed_max_mm_s": 696.8601476131828,
+      "wall_accel_max_mm_s2": 22990.653512326076,
+      "rpm_max": 1045.290221419774,
+      "r_pulley_m": 0.006366197723675814,
+      "torque_margin_min": null,
+      "note": "no pull-out torque table in the parameter set (params.actuator.pullout_torque_Nm_vs_rpm)"
+     }
+    }
+   },
+   "twin_csv": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/data/twin/replay_20261206_202339_07b8a5/omtp_step_20261206_022505__twin.csv"
+  },
+  {
+   "run": "omtp_step_20261206_022514.csv",
+   "path": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/data/runs/omtp_step_20261206_022514.csv",
+   "kind": "step",
+   "tags": {
+    "config": "nominal",
+    "role": "test",
+    "note": "home offset 43 mm; +35 mm at 15000 mm/s^2, -35 mm (against the spring) at 10000 mm/s^2",
+    "session": "S5",
+    "source": "rig"
+   },
+   "levels": {
+    "M0": {
+     "level": "M0",
+     "blocks": {
+      "level": "M0",
+      "parameter_basis": "bench",
+      "friction": false,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": false,
+      "delay": false,
+      "quant": false,
+      "poll": false,
+      "bias": false,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": -0.254,
+     "pre_window_s": [
+      1202.654799,
+      1203.153781
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {},
+     "time": {
+      "window_s": [
+       1202.136769,
+       1210.279773
+      ],
+      "n_samples": 8144,
+      "rms_residual_mm": 4.828083958613004,
+      "max_residual_mm": 10.882988297364891,
+      "mean_residual_mm": 0.43103140149267566,
+      "nrmse_pct": 15.375720791616125,
+      "r2": 0.49641706942637087
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.613639884195397,
+       "zeta": 0.051370268759205695,
+       "PO_pct": 65.32593327283855,
+       "tp_s": 0.15637900000001537,
+       "final_value_mm": -19.2088,
+       "G": 0.5415657142857142,
+       "zeta_viscous": 0.004179075506516763
+      },
+      "model": {
+       "fd_Hz": 5.602257877987162,
+       "zeta": 0.003866273093619973,
+       "PO_pct": 65.6850088682789,
+       "tp_s": 0.14659005466660346,
+       "final_value_mm": -18.739314281595977,
+       "G": 0.5358241428521369,
+       "zeta_viscous": 0.003829874810693102
+      },
+      "errors": {
+       "fd_Hz_error": -0.01138200620823504,
+       "fd_Hz_error_pct": -0.20275625873828962,
+       "zeta_error": -0.04750399566558572,
+       "zeta_error_pct": -92.47371449088024,
+       "PO_pct_error": 0.35907559544034484,
+       "tp_s_error": -0.009788945333411903,
+       "final_value_mm_error": 0.4694857184040231,
+       "G_error": -0.0057415714335773416,
+       "zeta_viscous_error": -0.0003492006958236613
+      }
+     }
+    },
+    "M1": {
+     "level": "M1",
+     "blocks": {
+      "level": "M1",
+      "parameter_basis": "value",
+      "friction": false,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": false,
+      "delay": false,
+      "quant": false,
+      "poll": false,
+      "bias": false,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": -0.254,
+     "pre_window_s": [
+      1202.654799,
+      1203.153781
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {},
+     "time": {
+      "window_s": [
+       1202.136769,
+       1210.279773
+      ],
+      "n_samples": 8144,
+      "rms_residual_mm": 4.828083958613004,
+      "max_residual_mm": 10.882988297364891,
+      "mean_residual_mm": 0.43103140149267566,
+      "nrmse_pct": 15.375720791616125,
+      "r2": 0.49641706942637087
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.613639884195397,
+       "zeta": 0.051370268759205695,
+       "PO_pct": 65.32593327283855,
+       "tp_s": 0.15637900000001537,
+       "final_value_mm": -19.2088,
+       "G": 0.5415657142857142,
+       "zeta_viscous": 0.004179075506516763
+      },
+      "model": {
+       "fd_Hz": 5.602257877987162,
+       "zeta": 0.003866273093619973,
+       "PO_pct": 65.6850088682789,
+       "tp_s": 0.14659005466660346,
+       "final_value_mm": -18.739314281595977,
+       "G": 0.5358241428521369,
+       "zeta_viscous": 0.003829874810693102
+      },
+      "errors": {
+       "fd_Hz_error": -0.01138200620823504,
+       "fd_Hz_error_pct": -0.20275625873828962,
+       "zeta_error": -0.04750399566558572,
+       "zeta_error_pct": -92.47371449088024,
+       "PO_pct_error": 0.35907559544034484,
+       "tp_s_error": -0.009788945333411903,
+       "final_value_mm_error": 0.4694857184040231,
+       "G_error": -0.0057415714335773416,
+       "zeta_viscous_error": -0.0003492006958236613
+      }
+     }
+    },
+    "M2": {
+     "level": "M2",
+     "blocks": {
+      "level": "M2",
+      "parameter_basis": "value",
+      "friction": true,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": false,
+      "delay": false,
+      "quant": false,
+      "poll": false,
+      "bias": false,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": -0.254,
+     "pre_window_s": [
+      1202.654799,
+      1203.153781
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {},
+     "time": {
+      "window_s": [
+       1202.136769,
+       1210.279773
+      ],
+      "n_samples": 8144,
+      "rms_residual_mm": 0.6805312985850189,
+      "max_residual_mm": 3.9780121897474316,
+      "mean_residual_mm": 0.26373655095284354,
+      "nrmse_pct": 2.1672488147876288,
+      "r2": 0.9899949887560077
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.613639884195397,
+       "zeta": 0.051370268759205695,
+       "PO_pct": 65.32593327283855,
+       "tp_s": 0.15637900000001537,
+       "final_value_mm": -19.2088,
+       "G": 0.5415657142857142,
+       "zeta_viscous": 0.004179075506516763
+      },
+      "model": {
+       "fd_Hz": 5.598976648204189,
+       "zeta": 0.05887479278473838,
+       "PO_pct": 64.52303820207382,
+       "tp_s": 0.14818594154576203,
+       "final_value_mm": -18.879859488258177,
+       "G": 0.5321674139502336,
+       "zeta_viscous": 0.003821251734426555
+      },
+      "errors": {
+       "fd_Hz_error": -0.014663235991207557,
+       "fd_Hz_error_pct": -0.26120727894374435,
+       "zeta_error": 0.007504524025532686,
+       "zeta_error_pct": 14.608691382771585,
+       "PO_pct_error": -0.802895070764734,
+       "tp_s_error": -0.008193058454253332,
+       "final_value_mm_error": 0.32894051174182337,
+       "G_error": -0.009398300335480614,
+       "zeta_viscous_error": -0.00035782377209020834
+      }
+     }
+    },
+    "M3": {
+     "level": "M3",
+     "blocks": {
+      "level": "M3",
+      "parameter_basis": "value",
+      "friction": true,
+      "smooth": false,
+      "hidden_mass": true,
+      "cubic": false,
+      "torque": true,
+      "delay": true,
+      "quant": true,
+      "poll": true,
+      "bias": true,
+      "tof": false,
+      "accel": false
+     },
+     "solver": "exact",
+     "substeps": 4,
+     "x0_mm": -0.254,
+     "pre_window_s": [
+      1202.654799,
+      1203.153781
+     ],
+     "derived": {
+      "m_total_kg": 0.5,
+      "k_N_m": 619.5301262895492,
+      "G0": 0.5334000000000001,
+      "wn_rad_s": 35.20028767750483,
+      "fn_Hz": 5.6022997821316265,
+      "zeta": 0.0038298592779491087,
+      "c_cr_N_s_m": 35.20028767750483,
+      "wd_rad_s": 35.20002952077961,
+      "Fc_N": 0.2875906532785202,
+      "dead_band_mm": 0.46420769721230504,
+      "m_cart_kg": 0.5,
+      "m_added_kg": 0.0,
+      "m_damper_kg": 0.0,
+      "m_hidden_kg": 0.0
+     },
+     "sensor": {
+      "delay_s": 0.003,
+      "mouse_bias": 0.0,
+      "poll_s": 0.001,
+      "quantum_mm": 0.03175
+     },
+     "time": {
+      "window_s": [
+       1202.136769,
+       1210.279773
+      ],
+      "n_samples": 8144,
+      "rms_residual_mm": 0.5528109050221267,
+      "max_residual_mm": 3.0797500000000007,
+      "mean_residual_mm": 0.26236702480353674,
+      "nrmse_pct": 1.7605050365823907,
+      "r2": 0.9933980143419215
+     },
+     "response": {
+      "measured": {
+       "fd_Hz": 5.613639884195397,
+       "zeta": 0.051370268759205695,
+       "PO_pct": 65.32593327283855,
+       "tp_s": 0.15637900000001537,
+       "final_value_mm": -19.2088,
+       "G": 0.5415657142857142,
+       "zeta_viscous": 0.004179075506516763
+      },
+      "model": {
+       "fd_Hz": 5.598095579781244,
+       "zeta": 0.05899280966686715,
+       "PO_pct": 64.42215903270774,
+       "tp_s": 0.15119434453322356,
+       "final_value_mm": -18.891250000000007,
+       "G": 0.5324928571428573,
+       "zeta_viscous": 0.003777869913450825
+      },
+      "errors": {
+       "fd_Hz_error": -0.015544304414152776,
+       "fd_Hz_error_pct": -0.2769024150964173,
+       "zeta_error": 0.007622540907661457,
+       "zeta_error_pct": 14.838429098729362,
+       "PO_pct_error": -0.9037742401308151,
+       "tp_s_error": -0.00518465546679181,
+       "final_value_mm_error": 0.31754999999999356,
+       "G_error": -0.009072857142856883,
+       "zeta_viscous_error": -0.00040120559306593834
+      }
+     },
+     "torque": {
+      "F_wall_max_N": 9.08461908980434,
+      "torque_max_Nm": 0.05783448136997424,
+      "wall_speed_max_mm_s": 567.7757435829335,
+      "wall_accel_max_mm_s2": 14408.674849846662,
+      "rpm_max": 851.6636153744003,
+      "r_pulley_m": 0.006366197723675814,
+      "torque_margin_min": null,
+      "note": "no pull-out torque table in the parameter set (params.actuator.pullout_torque_Nm_vs_rpm)"
+     }
+    }
+   },
+   "twin_csv": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/data/twin/replay_20261206_202339_07b8a5/omtp_step_20261206_022514__twin.csv"
+  }
+ ],
+ "ablation": [
+  {
+   "run": "omtp_step_20261206_022505.csv",
+   "kind": "step",
+   "level": "M0",
+   "rms_residual_mm": 5.612076307753261,
+   "max_residual_mm": 12.694230658430154,
+   "nrmse_pct": 17.605409253547265,
+   "r2": 0.2820345830966501,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": 0.7658812156445725,
+   "zeta_error_pct": -92.7121397506749
+  },
+  {
+   "run": "omtp_step_20261206_022505.csv",
+   "kind": "step",
+   "level": "M1",
+   "rms_residual_mm": 5.612076307753261,
+   "max_residual_mm": 12.694230658430154,
+   "nrmse_pct": 17.605409253547265,
+   "r2": 0.2820345830966501,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": 0.7658812156445725,
+   "zeta_error_pct": -92.7121397506749
+  },
+  {
+   "run": "omtp_step_20261206_022505.csv",
+   "kind": "step",
+   "level": "M2",
+   "rms_residual_mm": 0.6899131416876958,
+   "max_residual_mm": 4.918331362878016,
+   "nrmse_pct": 2.16429758662263,
+   "r2": 0.9891496130670727,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": 0.6968522896751754,
+   "zeta_error_pct": 1.5598478041434105
+  },
+  {
+   "run": "omtp_step_20261206_022505.csv",
+   "kind": "step",
+   "level": "M3",
+   "rms_residual_mm": 0.5027073204676037,
+   "max_residual_mm": 3.651249999999999,
+   "nrmse_pct": 1.5770220549851106,
+   "r2": 0.9942391467867228,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": 0.7029676419536379,
+   "zeta_error_pct": 1.4734864132944323
+  },
+  {
+   "run": "omtp_step_20261206_022514.csv",
+   "kind": "step",
+   "level": "M0",
+   "rms_residual_mm": 4.828083958613004,
+   "max_residual_mm": 10.882988297364891,
+   "nrmse_pct": 15.375720791616125,
+   "r2": 0.49641706942637087,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": -0.20275625873828962,
+   "zeta_error_pct": -92.47371449088024
+  },
+  {
+   "run": "omtp_step_20261206_022514.csv",
+   "kind": "step",
+   "level": "M1",
+   "rms_residual_mm": 4.828083958613004,
+   "max_residual_mm": 10.882988297364891,
+   "nrmse_pct": 15.375720791616125,
+   "r2": 0.49641706942637087,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": -0.20275625873828962,
+   "zeta_error_pct": -92.47371449088024
+  },
+  {
+   "run": "omtp_step_20261206_022514.csv",
+   "kind": "step",
+   "level": "M2",
+   "rms_residual_mm": 0.6805312985850189,
+   "max_residual_mm": 3.9780121897474316,
+   "nrmse_pct": 2.1672488147876288,
+   "r2": 0.9899949887560077,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": -0.26120727894374435,
+   "zeta_error_pct": 14.608691382771585
+  },
+  {
+   "run": "omtp_step_20261206_022514.csv",
+   "kind": "step",
+   "level": "M3",
+   "rms_residual_mm": 0.5528109050221267,
+   "max_residual_mm": 3.0797500000000007,
+   "nrmse_pct": 1.7605050365823907,
+   "r2": 0.9933980143419215,
+   "gain_err_rms_dB": null,
+   "phase_err_rms_deg": null,
+   "fd_error_pct": -0.2769024150964173,
+   "zeta_error_pct": 14.838429098729362
+  }
+ ]
+}

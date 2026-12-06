@@ -1,0 +1,84 @@
+{
+  "name": "rig_20261206",
+  "schema": "omtp.twin.params/1",
+  "created": "2026-12-06T02:04:55",
+  "configs": {
+    "nominal": {
+      "added_mass_g": 0,
+      "damper": "off"
+    }
+  },
+  "params": {
+    "m_cart_kg": {
+      "value": 0.5,
+      "source": "assumed"
+    },
+    "m_hidden_kg": {
+      "value": 0.0,
+      "source": "assumed"
+    },
+    "k1_N_m": {
+      "value": 330.4573693628456,
+      "source": "identified",
+      "method": "step",
+      "runs": [
+        "omtp_step_20261206_020401.csv"
+      ]
+    },
+    "k2_N_m": {
+      "value": 289.0727569267036,
+      "source": "identified",
+      "method": "step",
+      "runs": [
+        "omtp_step_20261206_020401.csv"
+      ]
+    },
+    "c_N_s_m": {
+      "value": 0.13481214834816957,
+      "source": "identified",
+      "method": "free_decay",
+      "runs": [
+        "omtp_step_20261206_020401.csv"
+      ]
+    },
+    "Fc_N": {
+      "value": 0.2875906532785202,
+      "source": "identified",
+      "method": "free_decay",
+      "runs": [
+        "omtp_step_20261206_020401.csv"
+      ]
+    },
+    "Fs_over_Fc": {
+      "value": 1.0,
+      "source": "assumed"
+    },
+    "k3_N_m3": {
+      "value": 0.0,
+      "source": "assumed"
+    },
+    "damper": {
+      "off": {
+        "c_N_s_m": 0.0,
+        "mass_g": 0.0
+      }
+    },
+    "sensor": {
+      "delay_s": "from_run_cfg",
+      "cpi": "from_run_cfg",
+      "mouse_bias": 0.0,
+      "poll_s": 0.001
+    },
+    "actuator": {
+      "m_wall_kg": 0.0,
+      "pullout_torque_Nm_vs_rpm": []
+    }
+  },
+  "notes": "From the 30 mm step of 2026-12-06 (after homing). m_cart_kg ASSUMED 0.5 kg: weigh the cart and re-identify.",
+  "modified": "2026-12-06T02:04:58",
+  "evidence": {
+    "measured_peak_ratio": 22.4,
+    "measured_peak_f_Hz": 5.6,
+    "source": "user sweep at 1.1 mm on the PC, 2026-12-05 (Bode screenshot: about +27 dB at 5.6 Hz)"
+  }
+}

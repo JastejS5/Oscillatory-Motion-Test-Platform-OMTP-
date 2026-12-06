@@ -467,6 +467,12 @@ class StepPanel(ExperimentPanel):
         if cfg is None:
             return
         v, a = self.v.value(), self.acc.value()
+        clamp_note = ""
+        if self.b.value() < self.a.value() and a > cfg.step_max_accel_neg_mm_s2:
+            # v7: toward -x the motor works against the spring; the firmware uses the lower ceiling
+            a = cfg.step_max_accel_neg_mm_s2
+            clamp_note = (f" <span style='color:#b26a00'>Toward −x (against the spring) the acceleration is "
+                          f"limited to {a:g} mm/s².</span>")
         d = abs(self.b.value() - self.a.value())
         v_peak = min(v, math.sqrt(a * d)) if d > 0 else 0.0
         t_move = (d / v + v / a) if v_peak >= v else 2 * math.sqrt(d / a) if a > 0 else 0.0
@@ -479,6 +485,7 @@ class StepPanel(ExperimentPanel):
         )
         if above:
             text += " <span style='color:#b26a00'>Above the normal limits: watch for lost steps.</span>"
+        text += clamp_note
         if cfg.protocol_version < 5:
             text = f"Firmware protocol {cfg.protocol_version}: fixed at MAX_SPEED / MAX_ACCEL. " + text
         self.speed.setText(text)

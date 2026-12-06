@@ -572,12 +572,13 @@ class RigSimulator:
         if v > c.step_max_speed_mm_s:
             self._emit(f"EVT CLAMP param=speed requested={v:.4f} applied={c.step_max_speed_mm_s:.4f} reason=STEP_MAX_SPEED")
             v = c.step_max_speed_mm_s
-        if acc > c.step_max_accel_mm_s2:
-            self._emit(
-                f"EVT CLAMP param=accel requested={acc:.4f} applied={c.step_max_accel_mm_s2:.4f} reason=STEP_MAX_ACCEL"
-            )
-            acc = c.step_max_accel_mm_s2
-        self._start_move(self.step_b, v, acc, c.step_max_speed_mm_s, c.step_max_accel_mm_s2)
+        negative = self.step_b < self.step_a  # v7: against the spring
+        a_max = c.step_max_accel_neg_mm_s2 if negative else c.step_max_accel_mm_s2
+        if acc > a_max:
+            reason = "STEP_MAX_ACCEL_NEG" if negative else "STEP_MAX_ACCEL"
+            self._emit(f"EVT CLAMP param=accel requested={acc:.4f} applied={a_max:.4f} reason={reason}")
+            acc = a_max
+        self._start_move(self.step_b, v, acc, c.step_max_speed_mm_s, a_max)
         self._set_state(MotionState.STEP_MOVING)
         self._emit(
             f"EVT STEP_START t_us={self.t_us} a={self.step_a:.4f} b={self.step_b:.4f} "

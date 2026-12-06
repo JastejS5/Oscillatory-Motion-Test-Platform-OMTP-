@@ -1,0 +1,99 @@
+{
+ "job_id": "replay_20261206_202339_07b8a5",
+ "schema": "omtp.twin/1",
+ "command": "replay",
+ "created": "2026-12-06T20:23:40",
+ "host_version": "1.0.0",
+ "git_commit": "92cfa852521681e02a044671f22af30831620a2c",
+ "git_dirty": "1",
+ "python": "3.10.12",
+ "numpy": "2.2.6",
+ "scipy": "1.15.3",
+ "inputs": [
+  {
+   "path": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/data/runs/omtp_step_20261206_022505.csv",
+   "sha256": "0f05a76397fe29bcc0e567ca9172982120d9431142167f2e4593ad510596ce0e"
+  },
+  {
+   "path": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/data/runs/omtp_step_20261206_022514.csv",
+   "sha256": "467e0bc0b3eaaabe77fca1574bd5137ab958ec91ed53c8e17f87546eb1bf790c"
+  }
+ ],
+ "params": {
+  "name": "rig_20261206",
+  "sha256": "bb3052a42e04df452eaa27c89fab8cf2975455cc09ba331d6a1dde9c72775c2d",
+  "path": "/sessions/rcw-01kw6zkzdejf99t8ynj2br64/mnt/Oscillatory-Motion-Test-Platform-OMTP-/OMTP V1/Firmware and code/OMTP Code/host/params/rig_20261206.json"
+ },
+ "levels": {
+  "M0": {
+   "level": "M0",
+   "parameter_basis": "bench",
+   "friction": false,
+   "smooth": false,
+   "hidden_mass": true,
+   "cubic": false,
+   "torque": false,
+   "delay": false,
+   "quant": false,
+   "poll": false,
+   "bias": false,
+   "tof": false,
+   "accel": false
+  },
+  "M1": {
+   "level": "M1",
+   "parameter_basis": "value",
+   "friction": false,
+   "smooth": false,
+   "hidden_mass": true,
+   "cubic": false,
+   "torque": false,
+   "delay": false,
+   "quant": false,
+   "poll": false,
+   "bias": false,
+   "tof": false,
+   "accel": false
+  },
+  "M2": {
+   "level": "M2",
+   "parameter_basis": "value",
+   "friction": true,
+   "smooth": false,
+   "hidden_mass": true,
+   "cubic": false,
+   "torque": false,
+   "delay": false,
+   "quant": false,
+   "poll": false,
+   "bias": false,
+   "tof": false,
+   "accel": false
+  },
+  "M3": {
+   "level": "M3",
+   "parameter_basis": "value",
+   "friction": true,
+   "smooth": false,
+   "hidden_mass": true,
+   "cubic": false,
+   "torque": true,
+   "delay": true,
+   "quant": true,
+   "poll": true,
+   "bias": true,
+   "tof": false,
+   "accel": false
+  }
+ },
+ "solver": "exact",
+ "substeps_per_sample": 4,
+ "options": {
+  "compare": "corrected",
+  "x0_mode": "pre",
+  "config": null,
+  "window_s": null,
+  "instruments": null,
+  "include_unsettled": false
+ }
+}

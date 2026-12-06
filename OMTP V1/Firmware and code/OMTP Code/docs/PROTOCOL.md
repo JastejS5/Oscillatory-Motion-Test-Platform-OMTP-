@@ -1,4 +1,4 @@
-# OMTP Serial Protocol — v6
+# OMTP Serial Protocol — v7
 
 Contract between the ESP32 firmware (`firmware/OMTP_Firmware`) and the host
 (`host/omtp`). The Python simulator (`host/omtp/simulator.py`) implements the same
@@ -7,6 +7,8 @@ protocol. **Any change here must be made in all three places and the
 
 * Link: the ESP32-S3 DevKitC-1's **UART** port (USB-UART bridge), **921600 baud, 8N1**.
   (The board's native USB pins are the USB *host* for the mouse sensor.)
+* **v7 (firmware 2.5.0):** config key `STEP_MAX_ACCEL_NEG_MM_S2`: a step toward −x (B < A, against the
+  spring) is clamped to it (`EVT CLAMP ... reason=STEP_MAX_ACCEL_NEG`); toward +x `STEP_MAX_ACCEL_MM_S2` as before.
 * **v6 (firmware 2.4.0):** config key `HOME_OFFSET_MM` — with the driver disabled the spring pulls
   the wall onto an end stop; the true centre is this far from it in −x. Not used by the firmware; the
   host's scripted homing (`host/omtp/rig.py`) uses it. No command changes.
@@ -89,7 +91,7 @@ Every line starts with a type token:
 | Event | Fields |
 |---|---|
 | `STATE` | `from=<n> to=<n> name=<STATE_NAME>` — every motion-state change |
-| `CLAMP` | `param=<name> requested=<v> applied=<v> reason=<TRAVEL_LIMIT\|MAX_SPEED\|MAX_ACCEL\|STEP_MAX_SPEED\|STEP_MAX_ACCEL>` |
+| `CLAMP` | `param=<name> requested=<v> applied=<v> reason=<TRAVEL_LIMIT\|MAX_SPEED\|MAX_ACCEL\|STEP_MAX_SPEED\|STEP_MAX_ACCEL\|STEP_MAX_ACCEL_NEG>` |
 | `DRIVER` | `enabled=0\|1 zero_valid=0\|1` |
 | `ZERO_MOTOR` / `ZERO_SENSOR` | – |
 | `JOG_UNLIMITED` | jog with invalid motor zero (no soft limit) |
@@ -155,7 +157,8 @@ CFG MAX_SPEED_MM_S 300.000000
 CFG MAX_ACCEL_MM_S2 2000.000000
 CFG STEP_MAX_SPEED_MM_S 1000.000000     (v5)
 CFG STEP_MAX_ACCEL_MM_S2 30000.000000   (v5)
-CFG HOME_OFFSET_MM 80.000000           (v6)
+CFG STEP_MAX_ACCEL_NEG_MM_S2 10000.000000 (v7)
+CFG HOME_OFFSET_MM 40.000000           (v6)
 CFG JOG_SPEED_MM_S 20.000000
 CFG SAMPLE_RATE_HZ 1000
 CFG ENABLE_ACTIVE_LEVEL LOW

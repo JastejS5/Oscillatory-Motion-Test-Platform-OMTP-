@@ -13,6 +13,8 @@ tests, with live plots, analysis, calibration helpers and CSV export.
 | How to use it | `docs/USER_GUIDE.md` |
 | Requirement → code map | `docs/REQUIREMENTS_TRACE.md` |
 | Project status / decisions | `PROJECT_LOG.md` |
+| **Digital twin for the grader (web)** | `OMTP Digital Twin/OMTP_Digital_Twin.html` — double-click; see `OMTP Digital Twin/README.md` |
+| Digital twin (Python, analysis engine and reference) | `host/omtp/twin/`, `host/omtp_twin.py` — see `docs/TWIN.md` |
 | Original specs, wiring (current: `WiringDiagram_V3.pdf`), render | `docs/reference/` |
 
 ## Quick start
@@ -50,9 +52,24 @@ firmware automatically.
 **STOP** (or the Esc key) stops any motion smoothly; **E-STOP** stops at once and releases
 the motor.
 
+## Folder map
+
+```
+OMTP Code/
+├── OMTP Digital Twin/     ← web digital twin (MSE 281 submission): open OMTP_Digital_Twin.html
+├── firmware/              ← ESP32-S3 firmware (Arduino sketch); config.h holds the rig constants
+├── host/                  ← PC software: control UI, scripting (omtp_cli.py), Python digital twin (omtp/twin)
+├── data/runs/             ← recorded rig runs (CSV); data/twin/ = Python twin outputs
+├── docs/                  ← protocol, user guide, scripting, twin reference, requirement traces
+└── tools/                 ← build and test scripts
+```
+
 ## Tests
 ```powershell
 .\tools\run_tests.ps1          # or: cd host; python -m pytest
 ```
 The tests cover the analysis maths against exact synthetic data, the protocol and CSV round
 trip, end-to-end runs of every test mode against the built-in rig simulator, and a UI smoke test.
+
+Web twin: `py -3.14 "OMTP Digital Twin/tests/run_browser_tests.py"` (golden tests against the Python twin +
+the built page in headless Chrome; see `OMTP Digital Twin/README.md`).

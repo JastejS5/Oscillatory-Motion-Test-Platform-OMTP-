@@ -1,0 +1,141 @@
+{
+  "name": "omtp_nominal",
+  "schema": "omtp.twin.params/1",
+  "created": "2026-12-06T13:52:29",
+  "configs": {
+    "nominal": {
+      "added_mass_g": 0,
+      "damper": "off"
+    },
+    "plus100": {
+      "added_mass_g": 100,
+      "damper": "off"
+    },
+    "minus100": {
+      "added_mass_g": -100,
+      "damper": "off"
+    },
+    "damper_on": {
+      "added_mass_g": 0,
+      "damper": "1+1"
+    }
+  },
+  "params": {
+    "m_cart_kg": {
+      "value": 0.228,
+      "source": "bench",
+      "note": "ESTIMATE from parts (about 0.228 kg, before wheel and spring inertia); replace with mass scaling"
+    },
+    "m_hidden_kg": {
+      "value": 0.0,
+      "source": "assumed"
+    },
+    "k1_N_m": {
+      "value": 143.53016671578183,
+      "source": "identified",
+      "sigma": 2.6622503299778177,
+      "method": "step",
+      "runs": [
+        "omtp_step_20261206_021245.csv",
+        "omtp_step_20261206_021258.csv",
+        "omtp_step_20261206_021310.csv",
+        "omtp_step_20261206_021322.csv",
+        "omtp_step_20261206_021334.csv",
+        "omtp_step_20261206_021346.csv",
+        "omtp_step_20261206_021358.csv",
+        "omtp_step_20261206_021410.csv",
+        "omtp_step_20261206_021422.csv",
+        "omtp_step_20261206_021434.csv"
+      ]
+    },
+    "k2_N_m": {
+      "value": 132.29718198664017,
+      "source": "identified",
+      "sigma": 3.0985318426137995,
+      "method": "step",
+      "runs": [
+        "omtp_step_20261206_021245.csv",
+        "omtp_step_20261206_021258.csv",
+        "omtp_step_20261206_021310.csv",
+        "omtp_step_20261206_021322.csv",
+        "omtp_step_20261206_021334.csv",
+        "omtp_step_20261206_021346.csv",
+        "omtp_step_20261206_021358.csv",
+        "omtp_step_20261206_021410.csv",
+        "omtp_step_20261206_021422.csv",
+        "omtp_step_20261206_021434.csv"
+      ]
+    },
+    "c_N_s_m": {
+      "value": 0.10588334633451699,
+      "source": "identified",
+      "sigma": 0.014594209898121347,
+      "method": "free_decay",
+      "runs": [
+        "omtp_step_20261206_021245.csv",
+        "omtp_step_20261206_021258.csv",
+        "omtp_step_20261206_021310.csv",
+        "omtp_step_20261206_021322.csv",
+        "omtp_step_20261206_021334.csv",
+        "omtp_step_20261206_021346.csv",
+        "omtp_step_20261206_021358.csv",
+        "omtp_step_20261206_021410.csv",
+        "omtp_step_20261206_021422.csv",
+        "omtp_step_20261206_021434.csv"
+      ]
+    },
+    "Fc_N": {
+      "value": 0.1011437890159296,
+      "source": "identified",
+      "sigma": 0.0036781275192076476,
+      "method": "free_decay",
+      "runs": [
+        "omtp_step_20261206_021245.csv",
+        "omtp_step_20261206_021258.csv",
+        "omtp_step_20261206_021310.csv",
+        "omtp_step_20261206_021322.csv",
+        "omtp_step_20261206_021334.csv",
+        "omtp_step_20261206_021346.csv",
+        "omtp_step_20261206_021358.csv",
+        "omtp_step_20261206_021410.csv",
+        "omtp_step_20261206_021422.csv",
+        "omtp_step_20261206_021434.csv"
+      ]
+    },
+    "Fs_over_Fc": {
+      "value": 1.0,
+      "source": "assumed"
+    },
+    "k3_N_m3": {
+      "value": 0.0,
+      "source": "assumed"
+    },
+    "damper": {
+      "off": {
+        "c_N_s_m": 0.0,
+        "mass_g": 0.0
+      },
+      "1+1": {
+        "c_N_s_m": 0.9,
+        "mass_g": 38.0
+      }
+    },
+    "sensor": {
+      "delay_s": "from_run_cfg",
+      "cpi": "from_run_cfg",
+      "mouse_bias": 0.0,
+      "poll_s": 0.001
+    },
+    "actuator": {
+      "m_wall_kg": 0.0,
+      "pullout_torque_Nm_vs_rpm": []
+    }
+  },
+  "notes": "OMTP nominal: k1, k2, c, Fc identified from the 10 x 30 mm steps of session S4 (2026-12-06, step gain + step-tail viscous+Coulomb fit) with the moving mass ESTIMATED at 0.228 kg from parts. k, c and Fc scale with the mass: re-identify after mass scaling. Damper values (1+1: c 0.9 N s/m, 38 g) are ASSUMED placeholders. Added mass configs: +-100 g.",
+  "modified": "2026-12-06T13:52:32",
+  "evidence": {
+    "measured_peak_ratio": 2.8378,
+    "measured_peak_f_Hz": 5.5,
+    "source": "sweep 4-7.5 Hz at 1.1 mm, session S3 (2026-12-06)"
+  }
+}

@@ -38,6 +38,8 @@ static_assert(MAX_SPEED_MM_S > 0.0f, "MAX_SPEED_MM_S must be > 0");
 static_assert(MAX_ACCEL_MM_S2 > 0.0f, "MAX_ACCEL_MM_S2 must be > 0");
 static_assert(STEP_MAX_SPEED_MM_S >= MAX_SPEED_MM_S, "STEP_MAX_SPEED_MM_S must be >= MAX_SPEED_MM_S");
 static_assert(STEP_MAX_ACCEL_MM_S2 >= MAX_ACCEL_MM_S2, "STEP_MAX_ACCEL_MM_S2 must be >= MAX_ACCEL_MM_S2");
+static_assert(STEP_MAX_ACCEL_NEG_MM_S2 > 0.0f && STEP_MAX_ACCEL_NEG_MM_S2 <= STEP_MAX_ACCEL_MM_S2,
+              "STEP_MAX_ACCEL_NEG_MM_S2 must be > 0 and <= STEP_MAX_ACCEL_MM_S2");
 static_assert(HOME_OFFSET_MM >= 0.0f && HOME_OFFSET_MM <= 200.0f, "HOME_OFFSET_MM looks wrong");
 // FastAccelStepper on the ESP32 generates at most ~200 kHz of step pulses
 static_assert(STEP_MAX_SPEED_MM_S * STEPS_PER_MM <= 200000.0f, "STEP_MAX_SPEED_MM_S is beyond the step-pulse rate");
