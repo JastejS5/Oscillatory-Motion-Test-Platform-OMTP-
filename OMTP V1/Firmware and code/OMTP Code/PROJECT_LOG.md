@@ -65,6 +65,9 @@ OMTP Code/
   (the simulator holds a copy of the defaults only to impersonate a device).
 * Units: mm, s, Hz. Telemetry timestamps are ESP32 microseconds (one clock for x and x_cmd).
 * Serial: 921600 baud, line-based ASCII both ways. See `docs/PROTOCOL.md`.
+* Homing reference (user, 2026-12-05): with the driver disabled the spring pulls the wall onto an
+  end stop within ~5 s; the true centre is `HOME_OFFSET_MM` = 80 mm from it in −x. `omtp_cli.py home`
+  uses it (zero at the stop, two −40 mm moves with a re-zero between: the travel limit is ±70 mm).
 
 ## 4. Key design decisions (with reasons)
 
@@ -341,3 +344,43 @@ Run everything: `.\tools\build_firmware.ps1` and `.\tools\run_tests.ps1` (48 tes
   − d (r = e^-δ, d = 4Fc/k). Simulator check (m 0.5, k1 263, k2 349, c 0.15, Fc 0.17 N, same step):
   decrement ζ 0.035-0.092 depending on peaks vs true viscous 0.0043; fit 0.0039-0.0046 and Fc
   0.165-0.169 N. Damping dropdowns re-analyse the last step; choice remembered. 67 tests pass.
+* MICROSTEPS 8 -> 16 (user changed the TB6600 DIP switches): STEPS_PER_MM 80, 0.0125 mm/step; step
+  rate 36 kHz at MAX_SPEED, 80 kHz at STEP_MAX_SPEED (asserts: <= 200 kHz; sine segment 73 steps < 255).
+  test_config_from_items_and_derived now derives steps/mm from config.h. Flashed to COM6 and read back
+  (MICROSTEPS 16, STEPS_PER_MM 80). Motor zero must be set again after the reflash. 67 tests pass.
+* Scripted control (user: "make the host side easier to drive for yourself"): `omtp/rig.py` (Rig: connect
+  incl. UI settings and PC-mouse identification, status, cmd with OK/ERR, home, goto, step/sine/sweep/
+  ramp/free via the UI's experiment classes, CSV + table export, fast simulated time) and `omtp_cli.py`
+  (';'-separated plans, --json report, --port SIMULATOR, --sim-physics). Refuses motion without driver
+  + zero. Homing per the user's procedure; firmware 2.4.0 / **protocol 6** adds CFG `HOME_OFFSET_MM`
+  (80, config.h — a rig constant, so not hard-coded in Python). Simulator: after an explicit EN 0/ESTOP
+  the free wall slides onto its stop (step counter frozen); `output_pending()`. UI now remembers the
+  cart & model values and the sensor mouse (by name) — scripts use the same. 72 tests pass.
+
+### Session 8 — 2026-12-05 (digital twin, OMTP-TWIN-REQ Rev. 1.0)
+* User request: build the program in the "OMTP Digital Twin: Simulator Requirements" PDF so rig data can be
+  compared with simulation in the MSE 281 report. Built in priority order: all P1 and P2 items; P3 not done
+  except the cubic spring, ToF option and output-error fit. Reference: `docs/TWIN.md`; trace in
+  `docs/REQUIREMENTS_TRACE.md`.
+* Core `host/omtp/twin/` (numpy + scipy only): params (provenance, bench vs identified values, configs),
+  blocks (M0–M3 + `+block/-block`), solvers (own RK4, exact ZOH), plant (+ torque check), sensors (mouse
+  delay/bias/poll/quant, ToF, virtual accelerometer), replay, predict (emulator trajectory, re-analysed),
+  identify (free, step, FRF with CI, mass scaling, output error), frf (theory, pointwise, order note,
+  describing function solved in closed form, Fc from phase), compare, validate (cross-validation,
+  validation table, bookends), preflight, figures (matplotlib Agg), io (envelopes, selectors). CLI
+  `host/omtp_twin.py`; UI Twin tab `ui/twin_panel.py`; shared `omtp/filters.py` (UI's moving average and
+  Savitzky-Golay now use it).
+* Host additions: run tags (UI box, `tag`/`--tag`), `x_raw_mm` column (buffer stores x before the bias
+  correction), host provenance lines, `param.sensor_mode`, sweep segment table (start/settled/measurement
+  times + settled flag), ramp table times; `omtp/plan.py` (actions, shared with the twin); `omtp_cli.py`:
+  `--plan` session files with JSON Lines, `sim_load`, `--dry-run`, mandatory preflight (exit 4), exit codes.
+* Fixes found on the way: stick-slip stop now located inside the sub-step (ExactStepper and both twin
+  solvers; the old end-of-sub-step stop lengthened the period by up to ~0.2 %, enough to spoil mass-scaling
+  identification); scripted steps now wait ≥ 1.2 s at A before firing (the 1 s pre-window included the
+  move to A); fast simulator step-locked to the reader thread (`advance_synced`, deterministic, ~5x faster).
+* Spec issue: TW-A13's wording ("M2 only if M1 under-predicts") is inverted (M2 never exceeds M1);
+  implemented as larger of M1/M2, M2 near resonance once a measured sweep shows M1 over-predicting.
+* On the user's four real step runs: replay M1→M2 R² 0.59→0.93; free-decay fit Fc 0.122 ± 0.014 N, viscous
+  ζ 0.0059 ± 0.0006 (consistent with the step method); describing function reproduces the −36…−40° phase lag
+  at 4 Hz. Starting set `host/params/rig_estimate_20261205.json` (mass ASSUMED 0.5 kg; G0 biased by the
+  uncorrected mouse bias — see its notes). No firmware change in this session part. 87 tests pass.

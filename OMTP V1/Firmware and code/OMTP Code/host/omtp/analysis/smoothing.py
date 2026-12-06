@@ -8,19 +8,6 @@ symmetric kernel [1/2, 1, ..., 1, 1/2] / N. Edges use the samples available.
 
 from __future__ import annotations
 
-import numpy as np
+from ..filters import moving_average  # noqa: F401  (shared implementation, omtp/filters.py)
 
 MA_MIN, MA_MAX = 1, 10
-
-
-def moving_average(x, n: int) -> np.ndarray:
-    x = np.asarray(x, dtype=float)
-    n = int(n)
-    if n <= 1 or len(x) < 2:
-        return x.copy()
-    n = min(n, len(x))
-    k = np.ones(n)
-    y = np.convolve(x, k, mode="same") / np.convolve(np.ones_like(x), k, mode="same")
-    if n % 2 == 0:  # 'same' centres an even window half a sample early: re-centre
-        y = np.concatenate([0.5 * (y[:-1] + y[1:]), y[-1:]])
-    return y

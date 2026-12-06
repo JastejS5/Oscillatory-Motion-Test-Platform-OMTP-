@@ -27,7 +27,7 @@
 constexpr int MOTOR_STEPS_PER_REV = 200;
 
 // Microstep setting. MUST match the TB6600 DIP switches SW1-SW3.
-constexpr int MICROSTEPS = 8;
+constexpr int MICROSTEPS = 16;  // changed 2026-12-05 (was 8)
 
 // Wall travel per motor revolution: 20 teeth x 2 mm GT2 pitch.
 // Calibrate (Sec. 7): command a long move, measure, scale by measured/commanded.
@@ -65,6 +65,13 @@ constexpr float MAX_ACCEL_MM_S2 = 8000.0f;  // raised 2026-12-02 (was 2000); mot
 // its mark (Calibration 4) after trying a new speed / acceleration.
 constexpr float STEP_MAX_SPEED_MM_S = 1000.0f;   // added 2026-12-05 for trial and error
 constexpr float STEP_MAX_ACCEL_MM_S2 = 30000.0f;
+
+// Homing reference (not used by the firmware itself; reported to the host, whose
+// scripted "home" uses it). With the driver disabled the spring pulls the wall onto
+// its end stop within ~5 s; the true centre is HOME_OFFSET_MM from that stop in the
+// -x direction. The host homes by: driver off, wait, driver on, zero at the stop,
+// move -HOME_OFFSET_MM in moves inside the travel limit (re-zeroing after each), zero.
+constexpr float HOME_OFFSET_MM = 80.0f;  // measured on the rig 2026-12-05
 
 // Speed used by the jog arrows.
 constexpr float JOG_SPEED_MM_S = 20.0f;

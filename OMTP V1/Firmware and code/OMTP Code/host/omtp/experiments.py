@@ -395,6 +395,10 @@ class SineExperiment(Experiment):
         self._t_steady: float | None = None
         self._t_measure_start: float | None = None
         self._last_check = 0.0
+        # segment times for the sweep table (OMTP-TWIN-REQ TW-D4), ESP32 clock [s]
+        self.t_start: float | None = None  # SINE_START (ramp-up begins)
+        self.t_settled: float | None = None  # steady state confirmed (or the time-out)
+        self.settled: bool | None = None  # False: time-out / run time over without steady state
         self.params = {"amp_mm": amp_mm, "f_hz": f_hz, "manual": manual}
         if self.run_s:
             self.params.update({"run_s": self.run_s, "cycles": self.cycles})
@@ -432,6 +436,8 @@ class SineExperiment(Experiment):
                 self._fail(f"firmware refused SINE: {msg.reason or msg.raw}")
         elif isinstance(msg, P.Event):
             if msg.name == "SINE_START":
+                t = msg.get_int("t_us")
+                self.t_start = t * 1e-6 if t is not None else self._latest_t()
                 self.phase = SinePhase.RAMPING
                 self.status = f"Ramping up ({self.amp:.3f} mm at {self.f:.3f} Hz)..."
             elif msg.name == "SINE_STEADY" and self.phase == SinePhase.RAMPING:
@@ -442,6 +448,9 @@ class SineExperiment(Experiment):
                 # fixed run time is over: measure the last full-amplitude cycles now
                 if self.phase == SinePhase.SETTLING and not self.detector.is_steady:
                     self.notes.append("Steady state was not confirmed within the run time; the result may include transient. Run longer.")
+                if self.settled is None:
+                    self.settled = bool(self.detector.is_steady)
+                    self.t_settled = self._latest_t()
                 self._measure(final=True)
                 self.result = self.live
                 self.phase = SinePhase.STOPPING
@@ -467,6 +476,8 @@ class SineExperiment(Experiment):
             if steady or timed_out:
                 if timed_out and not steady:
                     self.notes.append("Steady state not confirmed within the time-out; result may include transient.")
+                self.settled = bool(steady)
+                self.t_settled = now
                 self.phase = SinePhase.MEASURING
                 self._t_measure_start = now
                 self.status = f"Steady state. Measuring over {self.measure_cycles} cycles..."
@@ -528,6 +539,31 @@ class SweepPoint:
     amp: float
     result: SineResult | None = None
     error: str | None = None
+    t_start: float | None = None  # segment times (TW-D4), ESP32 clock [s]
+    t_settled: float | None = None
+    settled: bool | None = None
+
+
+SWEEP_TABLE_HEADER = [
+    "f_hz", "amp_mm", "ratio", "ratio_db", "phase_raw_deg", "phase_corrected_deg", "phase_model_deg",
+    "t_start_s", "t_settled_s", "t_meas_start_s", "t_meas_end_s", "settled", "n_cycles", "fit_resid_pct",
+]
+
+
+def sweep_table(points: list[SweepPoint]) -> list[list]:
+    """Rows of the sweep (Bode) table with each point's segment in the continuous
+    recording (OMTP-TWIN-REQ TW-D4); measured points only."""
+    rows = []
+    for pt in points:
+        r = pt.result
+        if r is None:
+            continue
+        rows.append([
+            pt.f, pt.amp, r.ratio, r.ratio_db, r.phase_raw_deg, r.phase_deg, r.phase_model_deg,
+            pt.t_start, pt.t_settled, r.t0, r.t1, None if pt.settled is None else int(pt.settled),
+            r.n_cycles, 100.0 * r.distortion,
+        ])
+    return rows
 
 
 def sweep_frequencies(f_start: float, f_stop: float, n: int, log: bool = True) -> list[float]:
@@ -622,6 +658,7 @@ class SweepExperiment(Experiment):
             pt.result = cur.result
             pt.amp = cur.amp
             pt.error = cur.error
+            pt.t_start, pt.t_settled, pt.settled = cur.t_start, cur.t_settled, cur.settled
             # wait until the wall is idle before the next point
             st = self._latest_state()
             if st == P.MotionState.IDLE:

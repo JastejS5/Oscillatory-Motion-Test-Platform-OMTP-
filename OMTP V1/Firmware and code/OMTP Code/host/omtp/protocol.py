@@ -8,8 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import IntEnum, IntFlag
 
-PROTOCOL_VERSION = 5  # v2: USB mouse sensor (ESP32-S3); v3: CHIRP frequency ramp; v4: SENSOR MOUSE|TOF;
-#                       v5: START [speed] [accel] up to STEP_MAX_SPEED_MM_S / STEP_MAX_ACCEL_MM_S2
+PROTOCOL_VERSION = 6  # v2: USB mouse sensor (ESP32-S3); v3: CHIRP frequency ramp; v4: SENSOR MOUSE|TOF;
+#                       v5: START [speed] [accel] up to STEP_MAX_SPEED_MM_S / STEP_MAX_ACCEL_MM_S2;
+#                       v6: config key HOME_OFFSET_MM (homing reference, used by omtp/rig.py)
 
 
 class MotionState(IntEnum):

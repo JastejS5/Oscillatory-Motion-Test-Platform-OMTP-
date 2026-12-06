@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.signal import savgol_filter
 
+from ..filters import savgol_derivative
 from .common import as_arrays, odd_window, uniform_resample
 
 DEFAULT_WINDOW = 21  # Req. 6.1: about 15-31 samples at 1 kHz, adjustable in the UI
@@ -33,9 +33,9 @@ def savgol_derivatives(
     if po < 2 or w <= po:
         vu = np.gradient(xu, dt)
         au = np.gradient(vu, dt)
-    else:
-        vu = savgol_filter(xu, w, po, deriv=1, delta=dt)
-        au = savgol_filter(xu, w, po, deriv=2, delta=dt)
+    else:  # shared differentiator (omtp/filters.py, TW-M24)
+        vu = savgol_derivative(xu, dt, w, po, deriv=1)
+        au = savgol_derivative(xu, dt, w, po, deriv=2)
     if len(tu) == n and np.allclose(tu, t, atol=1e-7):
         return vu, au
     return np.interp(t, tu, vu), np.interp(t, tu, au)

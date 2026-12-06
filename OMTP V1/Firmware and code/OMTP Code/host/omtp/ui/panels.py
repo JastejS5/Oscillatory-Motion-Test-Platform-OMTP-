@@ -21,6 +21,8 @@ from ..experiments import (
     StepExperiment,
     SweepExperiment,
     sweep_frequencies,
+    SWEEP_TABLE_HEADER,
+    sweep_table,
 )
 from .widgets import LimitedSpin, ResultsTable, fmt_value, hline, note_label
 
@@ -57,6 +59,55 @@ class BasePanel(QtWidgets.QWidget):
     def on_experiment_done(self, exp) -> None: ...
 
     def refresh(self) -> None: ...
+
+
+# ======================================================================
+#  Run tags (OMTP-TWIN-REQ TW-D1): written into every exported run
+# ======================================================================
+class RunTagsPanel(BasePanel):
+    """config, added mass, damper, session, role, note -> '# tag.*' lines in every export
+    (remembered between sessions). The digital twin picks the configuration from them."""
+
+    FIELDS = (
+        ("config", "Configuration", "e.g. nominal_nodamper"),
+        ("added_mass_g", "Added mass [g]", "0"),
+        ("damper", "Damper", None),
+        ("damper_mass_g", "Damper mass [g]", "(from the parameter set)"),
+        ("spring_set", "Spring set", "e.g. A"),
+        ("session", "Session", "e.g. S1"),
+        ("role", "Role", None),
+        ("note", "Note", ""),
+    )
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        box = QtWidgets.QGroupBox("Run tags (written into every export)")
+        box.setCheckable(False)
+        f = QtWidgets.QFormLayout(box)
+        st = self.ctx._settings
+        self.widgets = {}
+        for key, label, hint in self.FIELDS:
+            if key == "damper":
+                w = QtWidgets.QComboBox()
+                w.addItems(["", "off", "1+1", "2+2"])
+                w.setCurrentText(st.value(f"tags/{key}", "", type=str))
+                w.currentTextChanged.connect(lambda v, k=key: st.setValue(f"tags/{k}", v))
+            elif key == "role":
+                w = QtWidgets.QComboBox()
+                w.addItems(["", "test", "bookend_start", "bookend_end"])
+                w.setCurrentText(st.value(f"tags/{key}", "", type=str))
+                w.currentTextChanged.connect(lambda v, k=key: st.setValue(f"tags/{k}", v))
+            else:
+                w = QtWidgets.QLineEdit(st.value(f"tags/{key}", "", type=str))
+                w.setPlaceholderText(hint or "")
+                w.textChanged.connect(lambda v, k=key: st.setValue(f"tags/{k}", v.strip()))
+            self.widgets[key] = w
+            f.addRow(label, w)
+        f.addRow(note_label("Bookends: a repeatable free response (or fast step) at the start and end of a "
+                            "session, to check nothing drifted (omtp_twin.py bookend)."))
+        lay.addWidget(box)
 
 
 # ======================================================================
@@ -119,6 +170,11 @@ class MachinePanel(BasePanel):
         f.addRow("k1 (wall side)", self.k1)
         f.addRow("k2 (fixed side)", self.k2)
         f.addRow("Damping c", self.c)
+        st = getattr(self.ctx, "_settings", None)
+        if st is not None:  # remembered between sessions; scripted runs (omtp/rig.py) read them too
+            for key, spin in (("m", self.m), ("k1", self.k1), ("k2", self.k2), ("c", self.c)):
+                spin.setValue(st.value(f"model/{key}", spin.value(), type=float))
+                spin.valueChanged.connect(lambda v, key=key: st.setValue(f"model/{key}", float(v)))
         f.addRow(_btn("Fill from last step result", "k1, k2 and c from the last step analysis", self._from_step))
         f.addRow(_btn("Fill from last free result", "k1+k2 and c from the last free response (split by G if known)", self._from_free))
         lay.addWidget(mbox)
@@ -767,12 +823,13 @@ class SweepPanel(ExperimentPanel):
         self.show_warnings(errs)
 
     def _export_table(self):
-        self.ctx.export_table(
-            "sweep",
-            ["f_hz", "amp_mm", "ratio", "ratio_db", "phase_raw_deg", "phase_corrected_deg", "phase_model_deg"],
-            self._rows(),
-            self.exp.params if self.exp else {},
-        )
+        if not isinstance(self.exp, SweepExperiment):
+            return
+        meta = dict(self.exp.params)
+        if getattr(self.exp, "saved_path", None):
+            meta["run_csv"] = self.exp.saved_path  # the continuous recording the segments refer to
+        # every point with its segment in the recording (OMTP-TWIN-REQ TW-D4)
+        self.ctx.export_table("sweep", SWEEP_TABLE_HEADER, sweep_table(self.exp.points), meta)
 
 
 # ======================================================================
@@ -906,12 +963,10 @@ class ChirpPanel(ExperimentPanel):
         r = self.exp.result if isinstance(self.exp, ChirpExperiment) else None
         if r is None:
             return
-        self.ctx.export_table(
-            "ramp",
-            ["f_hz", "ratio", "ratio_db", "phase_raw_deg", "phase_corrected_deg", "model_ratio", "model_phase_deg"],
-            r.rows(),
-            self.exp.params,
-        )
+        meta = dict(self.exp.params)
+        if getattr(self.exp, "saved_path", None):
+            meta["run_csv"] = self.exp.saved_path
+        self.ctx.export_table("ramp", r.HEADER, r.rows(), meta)
 
 
 # ======================================================================

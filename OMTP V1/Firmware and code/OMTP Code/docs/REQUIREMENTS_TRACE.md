@@ -38,6 +38,7 @@ ESP32-S3 but has not yet run on hardware.
 
 | Req | Implementation | Verification |
 |---|---|---|
+| Scripted control (automated test series; same code paths as the UI), homing from the end stop (HOME_OFFSET_MM) | `host/omtp/rig.py`, `host/omtp_cli.py`; simulator models the free wall sliding to its stop | T `test_rig.py` |
 | UI-1 Python desktop app, selectable port | `host/omtp/ui/main_window.py`, `transport.py` | T `test_main_window_with_simulator` |
 | Window fits 16:10 / scaled laptop screens (≥ ~1140 × 800 logical px) | `MainWindow._fit_to_screen`, `widgets.FlowLayout` (live-plot controls and `YRangeBar` wrap), mode column min width from its widest panel | S (screenshots at 1536 × 912 = 1920 × 1200 @ 125 %) |
 | UI-2 live x, x_cmd, v, a (smoothed) | `ui/plots.py` `LivePlots`, `analysis/derivatives.py` | T `test_savgol_derivatives`, S |
@@ -88,3 +89,34 @@ ESP32-S3 but has not yet run on hardware.
 | Continuous frequency ramp at a selectable Hz/s (user request 2026-12-03) | firmware `motion.cpp` `cmdChirp`, `chirpAmp`, `chirpFreqPhase` (protocol v3); host `chirp.py`, `analysis/chirp_response.py`, `ChirpExperiment`, `ChirpPanel` ("Ramp" tab), Bode ramp curves | T `test_chirp_analysis_matches_model_for_a_slow_ramp`, `test_chirp_ramp_end_to_end`, `test_chirp_stop_midway_keeps_partial_result`, `test_chirp_rejects_bad_requests`; C; numeric limit check |
 | Third sensor mode: VL6180X ToF on the ESP32 (no contact), pins GPIO8/9 (user request 2026-12-03) | firmware `tof_sensor.*` (Pololu VL6180X library for set-up, own non-blocking polling on core 0), `SENSOR MOUSE|TOF` in `comms.cpp`, per-source x in `sensor.cpp` (protocol v4); host sensor mode "tof", Sensor chip, calibration TOF_GAIN / TOF_PHASE_DELAY_S | T `test_tof_sensor_mode`, `test_mouse_only_device_has_no_motor`, `test_ui_smoke`; C; H pending |
 | Defaults read from config.h (single source even without firmware) | `config.read_config_h`, `FirmwareConfig.defaults()` | T `test_config_h_is_the_source_of_defaults` |
+
+## Digital twin (OMTP-TWIN-REQ Rev. 1.0) — `docs/TWIN.md`
+
+| Requirement | Where | Verified |
+|---|---|---|
+| TW-G1/G2 one headless core, three front ends; numpy + scipy only | `host/omtp/twin/`, `host/omtp_twin.py`, `ui/twin_panel.py` | T `test_T6_twin_imports_without_qt_or_serial` |
+| TW-G3 same analysis for rig and model | `twin/compare.py`, `twin/predict.py` use `omtp/analysis` | T `test_T2…`, `test_T3…` |
+| TW-G4 constants from the run's `cfg.*` / FirmwareConfig | `twin/runs.py config_of`, `HOME_OFFSET_MM` in config.h | review |
+| TW-G5/T8 deterministic (emulator step-locked: `RigSimulator.advance_synced`) | `simulator.py`, `rig.py tick` | T `test_T8_deterministic` |
+| TW-G6 provenance (inputs SHA-256, params hash, blocks, solver, git) | `twin/io.py provenance`, `provenance.py` | T `test_T7…` |
+| TW-G7/G8 units in keys; not_identifiable with reasons | `twin/*` | T `test_T11…`, review |
+| TW-M1/M2 model ladder M0–M3, block switches, ablation table | `twin/blocks.py`, `twin/replay.py`, `twin/compare.py` | T `test_T3…`, `test_T7…` |
+| TW-M3–M7 plant: masses, friction none/coulomb/smooth/equivalent viscous, hidden mass, cubic, damper configs | `twin/params.py`, `twin/plant.py`, `twin/frf.py` | T `test_T1…`, `test_T5…` |
+| TW-M8 ideal prescribed displacement; TW-M9 wall force / torque margin | `twin/plant.py simulate, torque_check` | T `test_T9…` (preflight) |
+| TW-M13–M16 sensor delay, quantisation, polling, direction bias, ToF | `twin/sensors.py` | T `test_T3…` |
+| TW-M17–M20 true / differentiated / virtual-accelerometer / filtered acceleration | `twin/sensors.py`, `twin/replay.py --accel` | T `test_twin_tab` |
+| TW-M21–M24 shared filters and differentiators (UI uses them) | `omtp/filters.py`, `analysis/smoothing.py`, `analysis/derivatives.py` | T `test_T10_first_order_lowpass` |
+| TW-M25–M28 own RK4, exact ZOH, step size, stick-slip (stop located inside the sub-step, also in ExactStepper) | `twin/solvers.py`, `analysis/model.py` | T `test_T1…` |
+| TW-F1 replay; TW-F2/F3 predict (emulator trajectory), free by x0/v0 and step tail | `twin/replay.py`, `twin/predict.py` | T `test_T2…`, `test_T7…` |
+| TW-F4 damping demonstration | `twin/demo.py` | CLI `damping` |
+| TW-F5–F9 identification: free (log dec, viscous + Coulomb fit, straightness), step, FRF fit with CI, mass scaling, output error | `twin/identify.py` | T `test_T4_identification_recovers_emulator_parameters` |
+| TW-F10–F13 theoretical FRF and poles, pointwise ζ/ωn, order note, describing function and Fc from phase | `twin/frf.py` | T `test_T5…`, `test_T11…` |
+| TW-F14–F18 metrics, frequency metrics, cross-validation, validation table, bookend drift | `twin/compare.py`, `twin/validate.py` | CLI checks (session dry run) |
+| TW-F19 report figures (PNG 300 dpi + SVG) | `twin/figures.py` | T `test_twin_tab` |
+| TW-D1 run tags (UI box, CLI `tag`/`--tag`); TW-D2 `x_raw_mm`; TW-D3 host provenance | `export.py`, `buffer.py`, `link.py`, `ui/panels.py RunTagsPanel`, `rig.py`, `plan.py` | T `test_rig.py`, review |
+| TW-D4 sweep segment table; TW-D5 ramp table times | `experiments.py sweep_table`, `analysis/chirp_response.py` | T `test_cli_plan_json` |
+| TW-A1–A6 non-interactive CLI, JSON envelope, exit codes, selectors, speed, schema doc | `omtp_twin.py`, `twin/io.py`, `docs/TWIN.md` | T `test_T7…`, `test_T12…` |
+| TW-A7–A10 `tag`, `--plan` (JSON Lines), `sim_load`, `--dry-run` | `omtp_cli.py`, `omtp/plan.py`, `rig.py sim_load` | T `test_rig.py`, session dry run |
+| TW-A12/A13 preflight (mandatory before real scripted runs, exit 4) | `twin/preflight.py`, `omtp_cli.py` | T `test_T9…` |
+| TW-U1–U8 Twin tab: parameters, model controls, time / frequency / s-plane / virtual sensors / animation, export | `ui/twin_panel.py` | T `test_twin_tab`, S (screenshots) |
+| Not implemented (P3): TW-M10 rotor model, TW-M11 DC-motor block, TW-M12 belt compliance, TW-A11 constant-response sweep, TW-U9 trajectory upload | — | — |

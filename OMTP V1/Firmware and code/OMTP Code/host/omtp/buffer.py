@@ -11,8 +11,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
-COLUMNS = ("seq", "t", "xcmd", "x", "en", "state", "flags")
-C_SEQ, C_T, C_XCMD, C_X, C_EN, C_STATE, C_FLAGS = range(7)
+COLUMNS = ("seq", "t", "xcmd", "x", "en", "state", "flags", "x_raw")
+C_SEQ, C_T, C_XCMD, C_X, C_EN, C_STATE, C_FLAGS, C_XRAW = range(8)
+# x_raw: the mouse position before the host-side direction-bias correction and
+# any filtering (after the 'reverse mouse direction' sign), OMTP-TWIN-REQ TW-D2.
+# Rows may be 7-tuples (parser) or 8-tuples (link, with x_raw).
 
 
 @dataclass
@@ -26,6 +29,11 @@ class Run:
     en: np.ndarray
     state: np.ndarray
     flags: np.ndarray
+    x_raw: np.ndarray | None = None
+
+    def __post_init__(self) -> None:
+        if self.x_raw is None:
+            self.x_raw = np.asarray(self.x, dtype=float).copy()
 
     def __len__(self) -> int:
         return len(self.t)
@@ -40,6 +48,7 @@ class Run:
             en=block[:, C_EN].astype(np.int8),
             state=block[:, C_STATE].astype(np.int8),
             flags=block[:, C_FLAGS].astype(np.int64),
+            x_raw=block[:, C_XRAW].copy() if block.shape[1] > C_XRAW else None,
         )
 
     @classmethod
@@ -82,6 +91,8 @@ class TelemetryBuffer:
         if not rows:
             return
         arr = np.asarray(rows, dtype=np.float64)
+        if arr.shape[1] == len(COLUMNS) - 1:  # no x_raw given: it equals x
+            arr = np.column_stack([arr, arr[:, C_X]])
         arr[:, C_T] *= 1e-6  # microseconds -> seconds
         n = len(arr)
         with self._lock:

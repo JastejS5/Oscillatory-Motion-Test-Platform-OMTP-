@@ -9,8 +9,8 @@
 // separately."
 
 constexpr float STEPS_PER_MM =
-    (float)(MOTOR_STEPS_PER_REV * MICROSTEPS) / MOTOR_MM_PER_REV;  // 40 by default
-constexpr float MM_PER_STEP = 1.0f / STEPS_PER_MM;                // 0.025 mm
+    (float)(MOTOR_STEPS_PER_REV * MICROSTEPS) / MOTOR_MM_PER_REV;  // 80 at 16 microsteps, 40 mm/rev
+constexpr float MM_PER_STEP = 1.0f / STEPS_PER_MM;                // 0.0125 mm
 constexpr float MM_PER_COUNT = 25.4f / MOUSE_CPI;              // 0.03175 mm at 800 CPI
 constexpr float MAX_MOTOR_RPM = MAX_SPEED_MM_S / MOTOR_MM_PER_REV * 60.0f;
 
@@ -38,6 +38,7 @@ static_assert(MAX_SPEED_MM_S > 0.0f, "MAX_SPEED_MM_S must be > 0");
 static_assert(MAX_ACCEL_MM_S2 > 0.0f, "MAX_ACCEL_MM_S2 must be > 0");
 static_assert(STEP_MAX_SPEED_MM_S >= MAX_SPEED_MM_S, "STEP_MAX_SPEED_MM_S must be >= MAX_SPEED_MM_S");
 static_assert(STEP_MAX_ACCEL_MM_S2 >= MAX_ACCEL_MM_S2, "STEP_MAX_ACCEL_MM_S2 must be >= MAX_ACCEL_MM_S2");
+static_assert(HOME_OFFSET_MM >= 0.0f && HOME_OFFSET_MM <= 200.0f, "HOME_OFFSET_MM looks wrong");
 // FastAccelStepper on the ESP32 generates at most ~200 kHz of step pulses
 static_assert(STEP_MAX_SPEED_MM_S * STEPS_PER_MM <= 200000.0f, "STEP_MAX_SPEED_MM_S is beyond the step-pulse rate");
 static_assert(JOG_SPEED_MM_S > 0.0f && JOG_SPEED_MM_S <= MAX_SPEED_MM_S,

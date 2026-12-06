@@ -118,5 +118,28 @@ class ExactStepper:
         xn = self.p00 * x + self.p01 * v + self.g0 * w
         vn = self.p10 * x + self.p11 * v + self.g1 * w
         if fc > 0.0 and v != 0.0 and vn * v < 0.0:
-            vn = 0.0  # friction cannot reverse the motion within a step
+            # friction cannot reverse the motion: the cart stops where v reaches 0
+            # (located inside the step), then static friction holds it or it moves
+            # off the other way for the rest of the step
+            tau = v / (v - vn)
+            xt, _ = self._advance(x, v, w, tau * self.h)
+            f_spring = mdl.k1 * u - mdl.k_eff * xt
+            if abs(f_spring) <= fc:
+                return xt, 0.0
+            w2 = (mdl.k1 * u - math.copysign(fc, f_spring)) / mdl.m
+            xn, vn = self._advance(xt, 0.0, w2, (1.0 - tau) * self.h)
+            if vn * f_spring < 0.0:
+                vn = 0.0
         return xn, vn
+
+    def _advance(self, x: float, v: float, w: float, h: float) -> tuple[float, float]:
+        """Exact step of arbitrary length h with constant input w (used at stops)."""
+        if h <= 0.0:
+            return x, v
+        from scipy.linalg import expm
+
+        m, c, keff = self.model.m, self.model.c, self.model.k_eff
+        A = np.array([[0.0, 1.0], [-keff / m, -c / m]])
+        phi = expm(A * h)
+        gam = np.linalg.solve(A, phi - np.eye(2)) @ np.array([0.0, 1.0])
+        return (phi[0, 0] * x + phi[0, 1] * v + gam[0] * w, phi[1, 0] * x + phi[1, 1] * v + gam[1] * w)
