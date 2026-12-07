@@ -1,0 +1,71 @@
+{
+ "nominal": {
+  "Fc_N": 0.13736123355785088,
+  "c_N_s_m": 0.26631403014656774,
+  "tau_s": 0.004593863264188087,
+  "sd": [
+   0.0016271682801073167,
+   0.015839541809587333,
+   0.00032056476102932714
+  ],
+  "rms": 0.11189693424969126,
+  "files": [
+   "omtp_sweep_table_P1-nominal_sweep_coarse_3-8Hz_1p2mm_rep1_20261206_203143.csv",
+   "omtp_sweep_table_P1-nominal_sweep_coarse_3-8Hz_1p2mm_rep2_20261206_203443.csv",
+   "omtp_sweep_table_P1-nominal_sweep_fine_5p0-7p4Hz_1p2mm_rep1_20261206_203839.csv",
+   "omtp_sweep_table_P1-nominal_sweep_fine_5p0-7p4Hz_1p2mm_rep2_20261206_204246.csv"
+  ]
+ },
+ "plus100": {
+  "Fc_N": 0.14465629758438348,
+  "c_N_s_m": 0.16667739843678567,
+  "tau_s": 0.005697608658548751,
+  "sd": [
+   0.0009365631262374175,
+   0.008773000337274047,
+   0.0002557666975361245
+  ],
+  "rms": 0.0842559153171584,
+  "files": [
+   "omtp_sweep_table_P2-plus100_sweep_coarse_3-8Hz_1p2mm_rep1_20261206_193921.csv",
+   "omtp_sweep_table_P2-plus100_sweep_coarse_3-8Hz_1p2mm_rep2_20261206_194228.csv",
+   "omtp_sweep_table_P2-plus100_sweep_fine_4p1-6p5Hz_1p2mm_rep1_20261206_194626.csv",
+   "omtp_sweep_table_P2-plus100_sweep_fine_4p1-6p5Hz_1p2mm_rep2_20261206_195159.csv"
+  ]
+ },
+ "damper_on_plus100": {
+  "Fc_N": 0.1387734876145639,
+  "c_N_s_m": 0.6838771863768494,
+  "tau_s": 0.006202874306911063,
+  "sd": [
+   0.00113859962817037,
+   0.025117360330690265,
+   0.0002208027435930527
+  ],
+  "rms": 0.070166167028371,
+  "files": [
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_coarse_3-8Hz_1p2mm_rep1_20261206_235836.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_coarse_3-8Hz_1p2mm_rep2_20261207_000134.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_fine_3p8-6p2Hz_1p2mm_rep1_20261207_000519.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_fine_3p8-6p2Hz_1p2mm_rep2_20261207_000917.csv"
+  ]
+ },
+ "damper_both": {
+  "Fc_N": 0.1421095113591783,
+  "c_N_s_m": 0.5898155117603223,
+  "tau_s": 0.005746540384034418,
+  "sd": [
+   0.0010796057049539298,
+   0.02071249351406254,
+   0.00022831950125107837
+  ],
+  "rms": 0.08119651265254804,
+  "files": [
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_coarse_3-8Hz_1p2mm_rep1_20261206_235836.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_coarse_3-8Hz_1p2mm_rep2_20261207_000134.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_fine_3p8-6p2Hz_1p2mm_rep1_20261207_000519.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_fine_3p8-6p2Hz_1p2mm_rep2_20261207_000917.csv",
+   "omtp_sweep_table_P3-damper_on_plus100_sweep_fine_3p8-6p2Hz_1p5mm_rep1_20261207_002908.csv"
+  ]
+ }
+}
