@@ -32,5 +32,5 @@ twin CSVs and figures.
 * The Python twin can still read them by path, for example
   `py -3.14 host/omtp_twin.py --json replay data/reference/2026-12-05_06_commissioning/runs/omtp_step_20261206_021245.csv --params omtp_nominal`.
 
-The CSVs are git-ignored (as in `data/runs/`), so they exist only on the machine that recorded them. Back
+The CSVs are git-ignored (unlike the paper runs in `data/runs/`), so they exist only on the machine that recorded them. Back
 them up, or remove the `data/reference/*/runs/*.csv` line from `.gitignore` to commit them.

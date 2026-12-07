@@ -16,7 +16,7 @@ the OSCAR Digital Twin brief, extended to the OMTP rig with the professor's appr
 The tabs follow the brief's four checkpoints, so the rubric can be followed through the interface. The
 **? Tour** button walks through it in order.
 
-**Team:** [Name 1] · [Name 2] · [Name 3] · [Name 4]
+**Team:** Jastej Sandhu · Yuvraj Chahal · Kutuhal Lakhote · David Sammy
 
 ## Where it sits in the project
 

@@ -445,3 +445,16 @@ Run everything: `.\tools\build_firmware.ps1` and `.\tools\run_tests.ps1` (48 tes
   CSVs stay git-ignored (`data/reference/*/runs/*.csv` added to .gitignore). host/params unchanged
   (omtp_nominal still points at the S4 file names). `pack_data.py --runs-dir DIR` packs another folder and
   refuses an empty pack; the web page still embeds the commissioning runs until it is re-packed with the paper runs.
+
+## 2026-12-06/07 — paper tests P1, P2, P3 recorded
+
+Ran 18:52 to 00:37, one test at a time with a review of each plot (`data/handoff/2026-12-06_paper_tests/run_test.py`).
+100 accepted files are in `data/runs/` (index: `data/runs/INDEX.md`) and 27 rejected files are in the handoff folder's
+`discarded/`. P3 became damper 1+1 + 100 g (one magnet broke, and the magnets-only cart barely tracked); the
+magnets-only runs are kept as a partial extra configuration. Bookend f_d: P1 6.63 Hz, P2 5.53 Hz, P3 5.02 Hz, which
+confirms a moving mass of about 0.229 kg. Magnification depends on amplitude (friction). The deviations, issues
+and findings are in `data/handoff/2026-12-06_paper_tests/HANDBACK.md`. Not committed yet.
+
+**Clean-up (2026-12-07):** the hand-off folder `data/handoff/2026-12-06_paper_tests/` was deleted, including its
+plans, status and hand-back notes, helper scripts, review plots, logs and the 27 discarded CSVs. The run log moved to
+`data/runs/RUNLOG.md`. The 100 accepted CSVs in `data/runs/` are no longer git-ignored and go into the repository.

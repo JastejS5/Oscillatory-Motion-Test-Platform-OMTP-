@@ -8,8 +8,7 @@ venv/
 # Arduino build output
 firmware/**/build/
 
-# recorded runs (keep the folder, not the data)
-data/runs/*.csv
+# commissioning runs (local only); the paper runs in data/runs/ are committed
 data/reference/*/runs/*.csv
 
 # editors / OS
