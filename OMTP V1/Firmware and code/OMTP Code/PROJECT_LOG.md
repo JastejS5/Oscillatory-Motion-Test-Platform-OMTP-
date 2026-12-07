@@ -51,7 +51,8 @@ OMTP Code/
 │   ├── requirements.txt
 │   └── run_omtp.py           ← launches the UI
 ├── tools/                    ← build/check scripts (compile firmware via arduino-cli, run tests)
-└── data/runs/                ← default folder for exported CSV runs
+├── data/runs/                ← default folder for exported CSV runs (the paper's data from 2026-12-06 on)
+└── data/reference/           ← older runs kept for reference (2026-12-05_06_commissioning: 12-05, S2-S5 + a twin replay)
 ```
 
 ## 3. Fixed facts (hardware ↔ software contract)
@@ -438,3 +439,9 @@ Run everything: `.\tools\build_firmware.ps1` and `.\tools\run_tests.ps1` (48 tes
   or the sensor chain (they stay live when the DC motor drives the cart as the actuator).
 * Open: team names placeholder in the README/About; W-T8 on a real display (`--fps-seconds 60 --headed`);
   manual `tests/UI_CHECKLIST.md` in Edge/Firefox; mass-scaling runs (tab 5 accepts the three fn values).
+* Before the paper's tests (user request): every pre-paper file was moved out of data/runs and data/twin into
+  `data/reference/2026-12-05_06_commissioning/` (runs/ = 18 steps + the S3 sweep and its table; twin/ = the S5
+  replay job), with a README listing each session. data/runs and data/twin are now empty (.gitkeep). The run
+  CSVs stay git-ignored (`data/reference/*/runs/*.csv` added to .gitignore). host/params unchanged
+  (omtp_nominal still points at the S4 file names). `pack_data.py --runs-dir DIR` packs another folder and
+  refuses an empty pack; the web page still embeds the commissioning runs until it is re-packed with the paper runs.

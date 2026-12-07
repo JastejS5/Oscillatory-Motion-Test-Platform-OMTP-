@@ -34,7 +34,8 @@ OMTP Code/
 │   └── tests/                      ← tests.html (golden tests), run_browser_tests.py, UI_CHECKLIST.md, screenshots/
 ├── host/omtp/twin/                 ← the Python digital twin: analysis engine and REFERENCE for this page
 ├── host/params/                    ← parameter sets (the presets here come from omtp_nominal.json)
-├── data/runs/                      ← the rig's recorded runs (embedded here by pack_data.py)
+├── data/runs/                      ← the rig's recorded runs for the paper (embedded here by pack_data.py)
+├── data/reference/                 ← older commissioning runs (2026-12-05/06), kept for reference
 ├── firmware/, host/, docs/, tools/ ← the rig's firmware, control UI and documentation
 ```
 
@@ -141,7 +142,9 @@ Line conventions, the same on every plot:
   * The moving mass, **0.228 kg, is an estimate from parts** (the mass-scaling runs are still to be done).
     It is labelled as such wherever it is used.
   * The damper values are assumed.
-* **Rig runs:** 19 runs from `data/runs/` (2026-12-05 and sessions S2–S5).
+* **Rig runs:** 19 commissioning runs (2026-12-05 and sessions S2–S5). These are now in
+  `data/reference/2026-12-05_06_commissioning/runs/` and will be replaced by the paper's runs when the page is
+  re-packed (`pack_data.py` reads `data/runs/`, or another folder with `--runs-dir`).
   * Each keeps its file name, creation time, kind, tags, sensor mode, firmware version, CPI and phase delay.
   * The data is resampled to a uniform grid (steps 1 kHz, sweep 500 Hz) and stored as integer µm.
 * **Illustrative / simulated values:** the DC motor (OMTP has none), the accelerometer and RC filter

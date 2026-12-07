@@ -59,7 +59,8 @@ OMTP Code/
 ├── OMTP Digital Twin/     ← web digital twin (MSE 281 submission): open OMTP_Digital_Twin.html
 ├── firmware/              ← ESP32-S3 firmware (Arduino sketch); config.h holds the rig constants
 ├── host/                  ← PC software: control UI, scripting (omtp_cli.py), Python digital twin (omtp/twin)
-├── data/runs/             ← recorded rig runs (CSV); data/twin/ = Python twin outputs
+├── data/runs/             ← recorded rig runs for the paper (CSV); data/twin/ = Python twin outputs
+├── data/reference/        ← older runs kept for reference (2026-12-05/06 commissioning), not the paper's data
 ├── docs/                  ← protocol, user guide, scripting, twin reference, requirement traces
 └── tools/                 ← build and test scripts
 ```

@@ -151,6 +151,9 @@ Use a new session id per session (S1…S5 are taken, see `PROJECT_LOG.md`).
   the twin: `py -3.14 omtp_twin.py runs "step:session=S4"`; selectors `kind:key=value,...` work in every twin
   command (`"*:session=S5"`, `"sweep:*"`).
 - Twin outputs go to `data/twin/<job_id>/`; parameter sets to `host/params/`.
+- **`data/runs/` holds only the paper's test data.** The commissioning runs of 2026-12-05/06 (12-05, S2–S5) were
+  moved to `data/reference/2026-12-05_06_commissioning/` (see its README). Selectors only search `data/runs/`, so
+  use a path for those: `omtp_twin.py replay data/reference/2026-12-05_06_commissioning/runs/omtp_step_20261206_021245.csv`.
 
 ## 7. Troubleshooting
 

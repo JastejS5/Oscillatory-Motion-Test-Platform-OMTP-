@@ -3,6 +3,7 @@ src/data/data.js for the web digital twin (OMTP-WEBTWIN-REQ W-B2, W-D1, W-D4, W-
 
     py -3.14 build/pack_data.py                       # every rig run in data/runs
     py -3.14 build/pack_data.py --select session=S4   # only runs tagged session=S4 (repeatable)
+    py -3.14 build/pack_data.py --runs-dir data/reference/2026-12-05_06_commissioning/runs   # another folder
 
 Arrays are resampled onto a uniform time grid (1 kHz for step runs, which are used for
 identification; 500 Hz for sweeps, display only) and stored as delta-encoded integers in
@@ -175,11 +176,19 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--select", action="append", default=[], help="tag filter key=value (repeatable; any matches)")
     ap.add_argument("--params", default="omtp_nominal", help="parameter set in host/params (default omtp_nominal)")
+    ap.add_argument("--runs-dir", default=str(RUNS), help="folder of run CSVs (default data/runs; relative paths are from OMTP Code/)")
     a = ap.parse_args(argv)
 
     params = ParamSet.load(a.params)
-    paths = sorted(p for p in RUNS.glob("omtp_*.csv") if "_table_" not in p.name)
+    runs_dir = Path(a.runs_dir)
+    if not runs_dir.is_absolute():
+        runs_dir = (CODE / runs_dir) if (CODE / runs_dir).exists() else runs_dir.resolve()
+    paths = sorted(p for p in runs_dir.glob("omtp_*.csv") if "_table_" not in p.name)
     paths = select(paths, a.select)
+    if not paths:
+        print(f"no runs to pack in {runs_dir}" + (f" matching {a.select}" if a.select else "") +
+              ": src/data/data.js left unchanged (older runs: data/reference/*/runs, use --runs-dir)", file=sys.stderr)
+        return 2
     runs, python = [], {}
     for p in paths:
         print("packing", p.name, flush=True)
@@ -207,6 +216,7 @@ def main(argv=None) -> int:
         "schema": "omtp.webtwin.data/1",
         "packed": dt.datetime.now().isoformat(timespec="seconds"),
         "packed_by": "build/pack_data.py",
+        "runs_dir": str(runs_dir.relative_to(CODE)) if runs_dir.is_relative_to(CODE) else str(runs_dir),
         "firmware_config": cfg,
         "firmware_config_source": "firmware/OMTP_Firmware/config.h (via host/omtp/config.py FirmwareConfig.defaults())",
         "param_set": params.data,

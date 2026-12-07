@@ -10,9 +10,13 @@ firmware/**/build/
 
 # recorded runs (keep the folder, not the data)
 data/runs/*.csv
+data/reference/*/runs/*.csv
 
 # editors / OS
 .vscode/
 .idea/
 Thumbs.db
 desktop.ini
+
+# hand-off folders between Claude chat and Claude Code (local only)
+data/handoff/

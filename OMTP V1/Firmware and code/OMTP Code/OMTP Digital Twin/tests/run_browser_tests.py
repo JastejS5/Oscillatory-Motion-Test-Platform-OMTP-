@@ -101,7 +101,7 @@ def main(argv=None) -> int:
         # CSV import (W-D2)
         pg.keyboard.press("5")
         pg.wait_for_timeout(300)
-        sample = sorted(RUNS.glob("omtp_step_*.csv"))[-1]
+        sample = (sorted(RUNS.glob("omtp_step_*.csv")) or sorted((ROOT.parent / "data" / "reference").glob("*/runs/omtp_step_*.csv")))[-1]
         pg.set_input_files("#import-csv", str(sample))
         pg.wait_for_timeout(1200)
         imported = pg.evaluate("OMTP.ui.app.imported.length")
