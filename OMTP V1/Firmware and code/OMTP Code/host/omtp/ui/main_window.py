@@ -33,6 +33,7 @@ from .panels import (
     ChirpPanel,
     FreePanel,
     MachinePanel,
+    RunTagsPanel,
     SimulatorPanel,
     SinePanel,
     StepPanel,
@@ -214,6 +215,8 @@ class MainWindow(QtWidgets.QMainWindow):
         ll.setContentsMargins(4, 4, 4, 4)
         self.machine = MachinePanel(self)
         ll.addWidget(self.machine)
+        self.tags_panel = RunTagsPanel(self)
+        ll.addWidget(self.tags_panel)
         self.sim_panel = SimulatorPanel(self)
         ll.addWidget(self.sim_panel)
         self.sim_panel.setVisible(False)
@@ -255,6 +258,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.plot_tabs.addTab(self.live, "Live")
         self.plot_tabs.addTab(self.runplot, "Run analysis")
         self.plot_tabs.addTab(self.bode, "Bode")
+        from .twin_panel import TwinPanel
+
+        self.twin = TwinPanel(self)  # digital twin (OMTP-TWIN-REQ §9)
+        self.plot_tabs.addTab(self.twin, "Twin")
         rl.addWidget(self.plot_tabs, 1)
 
         split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
@@ -471,8 +478,25 @@ class MainWindow(QtWidgets.QMainWindow):
             notes.append("Mouse direction reversed on the host (x sign flipped relative to SENSOR_DIRECTION).")
         if self.link.mouse_bias and self.link.sensor_mode in ("esp", "pc"):
             notes.append(f"Mouse direction-bias correction beta = {self.link.mouse_bias * 100:+.3f} % applied on the host.")
-        save_run_csv(path, exp.run, exp.kind, self.link.config, exp.params, results, notes)
+        params = dict(exp.params)
+        params.setdefault("sensor_mode", self.link.sensor_mode)
+        params.setdefault("mouse_bias", self.link.mouse_bias)
+        tags = self.run_tags()
+        tags.setdefault("source", "emulator" if self.link.is_simulator else "rig")
+        save_run_csv(path, exp.run, exp.kind, self.link.config, params, results, notes, tags)
+        exp.saved_path = path  # a sweep / ramp table refers to it
         self.log(f"Saved {path}", "ok")
+
+    TAG_KEYS = ("config", "added_mass_g", "damper", "damper_mass_g", "spring_set", "session", "role", "note")
+
+    def run_tags(self) -> dict:
+        """Run tags from the Run tags box (OMTP-TWIN-REQ TW-D1), written into every export."""
+        out = {}
+        for k in self.TAG_KEYS:
+            v = self._settings.value(f"tags/{k}", "", type=str)
+            if v:
+                out[k] = v
+        return out
 
     def export_table(self, kind: str, header, rows, meta) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -828,11 +852,17 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mouse_combo.blockSignals(True)
         self.mouse_combo.clear()
         self.mouse_combo.addItem("— select the sensor mouse —", None)
-        for h, name in list_mice():
+        mice = list_mice()
+        for h, name in mice:
             self.mouse_combo.addItem(f"{name}  [{h:#x}]", h)
         i = self.mouse_combo.findData(current) if current is not None else 0
+        if current is None:  # the sensor mouse saved last time (by name)
+            saved = self._settings.value("sensor/pc_mouse_name", "", type=str)
+            i = next((j + 1 for j, (_h, name) in enumerate(mice) if saved and name == saved), 0)
         self.mouse_combo.setCurrentIndex(max(i, 0))
         self.mouse_combo.blockSignals(False)
+        if current is None and i > 0:
+            self._on_mouse_device()
 
     def _on_sensor_mode(self, *_):
         if self.experiment is not None and not self.experiment.done:
@@ -886,9 +916,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.live.reset()
 
     def _on_mouse_device(self, *_):
+        h = self.mouse_combo.currentData()
+        if h is not None:  # remembered by name (handles change between sessions); omtp/rig.py uses it too
+            name = dict(list_mice()).get(h)
+            if name:
+                self._settings.setValue("sensor/pc_mouse_name", name)
         if self.pc_mouse is not None:
-            self.pc_mouse.set_device(self.mouse_combo.currentData())
-            if self.mouse_combo.currentData() is not None:
+            self.pc_mouse.set_device(h)
+            if h is not None:
                 self.log(f"Sensor mouse: {self.mouse_combo.currentText()}", "info")
 
     def _detect_mouse(self):
@@ -971,4 +1006,5 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.pc_mouse.stop()
         finally:
             self._executor.shutdown(wait=False)
+            self.twin.shutdown()
         super().closeEvent(ev)

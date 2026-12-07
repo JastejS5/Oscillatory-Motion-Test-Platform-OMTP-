@@ -150,8 +150,10 @@ class DeviceLink:
         if mode not in ("esp", "pc") or not rows:
             return rows
         sign = -1.0 if self._reverse_mouse else 1.0
-        xs = self._corrector.apply([sign * r[3] for r in rows])
-        return [(r[0], r[1], r[2], float(x), r[4], r[5], r[6]) for r, x in zip(rows, xs)]
+        raw = [sign * r[3] for r in rows]
+        xs = self._corrector.apply(raw)
+        # 8-tuples: x corrected, x_raw before the bias correction (TW-D2)
+        return [(r[0], r[1], r[2], float(x), r[4], r[5], r[6], xr) for r, x, xr in zip(rows, xs, raw)]
 
     def _orient_split(self, rows: list[tuple], mode: str, zero_at: list[int]) -> list[tuple]:
         """_orient, restarting the path where the firmware replied OK ZERO_SENSOR

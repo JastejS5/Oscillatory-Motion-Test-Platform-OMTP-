@@ -207,6 +207,29 @@ Port **SIMULATOR** runs everything without hardware (virtual cart with springs, 
 friction and a mouse-resolution sensor). The *Simulator* box can displace the cart by hand
 and change the physics.
 
+### Scripted runs (command line)
+`host/omtp_cli.py` runs a plan of actions over one connection with the same code as the UI, e.g.
+
+    cd host
+    py -3.14 omtp_cli.py "home; step 0 20 speed=1000 accel=15000 repeat=2 back=1"
+    py -3.14 omtp_cli.py --port SIMULATOR "home; sweep 4 7 12 1"      (try it on the simulator)
+
+Press **Disconnect** in the UI first (one program per port). `py -3.14 omtp_cli.py --help` lists the
+actions (status, home, goto, step, sine, sweep, ramp, free, ...). **home** sets the true motor zero:
+driver off, the spring pulls the wall onto its end stop, then the wall moves `HOME_OFFSET_MM` (config.h)
+back to the centre. Runs are saved to `data/runs/` and open in the UI (*File → Open run CSV*). The UI's
+saved settings apply (mouse direction, bias correction, sensor mouse, mass and model, step damping).
+
+### Run tags and the digital twin
+**Run tags** (left column): configuration, added mass, damper, session, role (bookend_start / test /
+bookend_end), note. They are written into every export (`# tag.*`) and tell the twin which mass and
+damper the run had. The **Twin** tab (right) compares the rig with models M0–M3: pick a parameter set
+(`host/params/`), a level and blocks (friction on/off and an Fc slider), then *Replay* a recorded run or
+*Run* a predicted test. Views: time (overlay and residual), frequency (model Bode with measured points;
+click for the pointwise ζ/ωn), s-plane, virtual sensors (accelerometer and RC filter) and an animation of
+the measured and twin carts. Every view exports a report-style figure and its data. The same functions
+run from the command line (`py -3.14 omtp_twin.py --help`, reference: `docs/TWIN.md`).
+
 ## 4. Calibration (Requirements §7) — Calibration tab
 1. **Motor travel** → `MOTOR_MM_PER_REV`.
 2. **Sensor travel** → `MOUSE_CPI` (mouse modes) or `TOF_GAIN` (ToF mode): zero the sensor,

@@ -56,7 +56,7 @@ def test_config_from_items_and_derived():
     assert cfg.steps_per_mm == pytest.approx(80.0)
     assert cfg.extra["FOO"] == "bar"
     d = FirmwareConfig.defaults()
-    assert d.steps_per_mm == pytest.approx(40.0)
+    assert d.steps_per_mm == pytest.approx(d.motor_steps_per_rev * d.microsteps / d.motor_mm_per_rev)  # from config.h
     assert d.mm_per_count == pytest.approx(25.4 / d.mouse_cpi)
     assert d.max_motor_rpm == pytest.approx(d.max_speed_mm_s / d.motor_mm_per_rev * 60)
     assert d.clamp_position(1000) == d.travel_limit_mm

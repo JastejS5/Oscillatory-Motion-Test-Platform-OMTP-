@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OMTP Digital Twin - model tests</title>
+<style>
+  body { font: 13px/1.45 system-ui, sans-serif; margin: 20px; color: #1b2129; }
+  h1 { font-size: 18px; } table { border-collapse: collapse; width: 100%; } td, th { border-bottom: 1px solid #ddd; padding: 3px 8px; text-align: left; vertical-align: top; }
+  .pass { color: #2e7d32; font-weight: 600; } .fail { color: #c62828; font-weight: 700; } .sum { font-size: 15px; margin: 10px 0; } code { font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+<h1>OMTP Digital Twin - model tests (OMTP-WEBTWIN-REQ §12)</h1>
+<p>Open this file from disk. It loads the readable sources in <code>../src/model/</code>, the packed rig data and the golden vectors exported from the Python twin (<code>build/export_golden.py</code>), then runs <code>test_suite.js</code>.</p>
+<div class="sum" id="sum">Running…</div>
+<table id="tbl"><thead><tr><th>Req.</th><th>Test</th><th>Result</th><th>Detail</th><th>ms</th></tr></thead><tbody></tbody></table>
+<script src="../src/data/data.js"></script>
+<script src="../src/model/params.js"></script>
+<script src="../src/model/cart.js"></script>
+<script src="../src/model/solvers.js"></script>
+<script src="../src/model/actuator_stepper.js"></script>
+<script src="../src/model/actuator_dcmotor.js"></script>
+<script src="../src/model/sensors.js"></script>
+<script src="../src/model/frf.js"></script>
+<script src="../src/model/identify.js"></script>
+<script src="../src/model/sim.js"></script>
+<script src="golden/golden.js"></script>
+<script src="test_suite.js"></script>
+<script>
+  (function () {
+    var R = window.OMTP_TEST_RESULTS || [], tb = document.querySelector('#tbl tbody'), fail = 0;
+    R.forEach(function (r) {
+      if (!r.pass) fail++;
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + r.id + '</td><td>' + r.name + '</td><td class="' + (r.pass ? 'pass">PASS' : 'fail">FAIL') + '</td><td>' + (r.detail || '') + '</td><td>' + r.ms.toFixed(1) + '</td>';
+      tb.appendChild(tr);
+    });
+    document.getElementById('sum').innerHTML = (fail ? '<span class="fail">' + fail + ' of ' + R.length + ' tests FAILED</span>' : '<span class="pass">All ' + R.length + ' tests passed</span>');
+  })();
+</script>
+</body>
+</html>

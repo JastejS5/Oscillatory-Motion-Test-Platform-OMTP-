@@ -42,6 +42,10 @@ class ChirpResult:
     model_ratio: np.ndarray | None = None
     model_phase_deg: np.ndarray | None = None
     notes: list[str] = field(default_factory=list)
+    t: np.ndarray | None = None  # time of each point on the ESP32 clock [s] (TW-D5)
+
+    HEADER = ["f_hz", "ratio", "ratio_db", "phase_raw_deg", "phase_corrected_deg", "model_ratio",
+              "model_phase_deg", "t_s"]
 
     def summary(self) -> dict:
         return {
@@ -66,6 +70,7 @@ class ChirpResult:
                     float(self.phase_deg[i]),
                     None if self.model_ratio is None else float(self.model_ratio[i]),
                     None if self.model_phase_deg is None else float(self.model_phase_deg[i]),
+                    None if self.t is None else float(self.t[i]),
                 ]
             )
         return out
@@ -135,12 +140,13 @@ def analyze_chirp(
     edge = int(min(len(tu) // 4, 2 * fs / max(abs(f_s[0]), abs(f_s[-1]), 0.05)))
     sl = slice(edge, len(tu) - edge)
     H, f_s = H[sl], f_s[sl]
+    t_pts = tu[sl]
     if len(H) < 20:
         raise ValueError("the frequency ramp was too short to analyse")
     idx = np.unique(np.linspace(0, len(H) - 1, min(n_points, len(H))).astype(int))
-    H, f_s = H[idx], np.abs(f_s[idx])
+    H, f_s, t_pts = H[idx], np.abs(f_s[idx]), t_pts[idx]
     order = np.argsort(f_s)
-    H, f_s = H[order], f_s[order]
+    H, f_s, t_pts = H[order], f_s[order], t_pts[order]
     ratio = np.abs(H)
     # Each point is wrapped into (-270, 90] on its own (a 2nd-order lag is 0..-180 deg).
     # No unwrapping across the record: if the ramp is too fast, free ringing at the
@@ -166,6 +172,7 @@ def analyze_chirp(
         ratio_peak=float(ratio[k_pk]),
         f_minus90=f90,
         notes=notes,
+        t=t_pts,
     )
     if model is not None:
         mag, phm = model.frequency_response(f_s)

@@ -42,6 +42,9 @@ class RigPhysics:
     # mouse direction bias: moves in +x read (1 - b), moves in -x read (1 + b),
     # so x creeps by -b per mm travelled (see mousecorr.py). 0 = ideal mouse.
     mouse_bias: float = 0.0
+    # with the driver disabled the spring pulls the wall onto its end stop at
+    # +HOME_OFFSET_MM (config.h) with this time constant (0 = wall stays put)
+    wall_release_tau_s: float = 0.6
 
     @property
     def wn(self) -> float:
@@ -108,6 +111,10 @@ class RigSimulator:
         self.sine: dict | None = None
         # physics (SI units)
         self.cart_x = 0.0  # m, relative to equilibrium with the wall at 0
+        self._wall_free = 0.0  # fractional steps of a free (driver off) wall slide
+        # the wall starts centred (friendlier in the UI); after an explicit EN 0 / ESTOP the
+        # spring pulls a free wall onto its end stop, as on the rig
+        self._wall_released = False
         self.cart_v = 0.0
         self.sensor_zero_counts = 0
         # VL6180X stand-in: samples every TOF_PERIOD_MS, whole mm x scaling, ~1 mm noise,
@@ -121,6 +128,7 @@ class RigSimulator:
         import random as _random
 
         self._rng = _random.Random(1)
+        self.empty_reads = 0  # reads that found no output (sync point, see advance_synced)
         self.hand: dict | None = None
         nd = max(1, int(round(self.phys.sensor_delay_s / (self.dt / 4))))
         self._hist = collections.deque([0.0] * (nd + 1), maxlen=nd + 1)
@@ -139,6 +147,10 @@ class RigSimulator:
     def read(self, max_bytes: int) -> bytes:
         with self._cv:
             if not self._out and not self._closed:
+                # the reader has processed everything written so far (a sync point
+                # for advance_synced: deterministic fast simulation)
+                self.empty_reads += 1
+                self._cv.notify_all()
                 self._cv.wait(0.05)
             n = min(len(self._out), max_bytes)
             data = bytes(self._out[:n])
@@ -174,6 +186,20 @@ class RigSimulator:
     # ------------------------------------------------------------------
     #  Time
     # ------------------------------------------------------------------
+    def output_pending(self) -> int:
+        """Bytes written by the simulator that the host has not read yet."""
+        with self._lock:
+            return len(self._out)
+
+    def advance_synced(self, seconds: float, timeout: float = 5.0) -> None:
+        """advance(), then wait until the host's reader thread has read and
+        processed all output (it comes back for more and finds nothing)."""
+        with self._cv:
+            n0 = self.empty_reads
+        self.advance(seconds)
+        with self._cv:
+            self._cv.wait_for(lambda: self.empty_reads > n0 or self._closed, timeout)
+
     def advance(self, seconds: float) -> None:
         """Advance simulated time (used directly by tests with realtime=False)."""
         n = int(round(seconds / self.dt))
@@ -412,6 +438,7 @@ class RigSimulator:
             active = self.state not in (MotionState.DISABLED, MotionState.IDLE)
             self._halt()
             self.enabled = False
+            self._wall_released = True
             self._set_zero_valid(False)
             if active:
                 self._emit("EVT STOPPING reason=DISABLE")
@@ -545,12 +572,13 @@ class RigSimulator:
         if v > c.step_max_speed_mm_s:
             self._emit(f"EVT CLAMP param=speed requested={v:.4f} applied={c.step_max_speed_mm_s:.4f} reason=STEP_MAX_SPEED")
             v = c.step_max_speed_mm_s
-        if acc > c.step_max_accel_mm_s2:
-            self._emit(
-                f"EVT CLAMP param=accel requested={acc:.4f} applied={c.step_max_accel_mm_s2:.4f} reason=STEP_MAX_ACCEL"
-            )
-            acc = c.step_max_accel_mm_s2
-        self._start_move(self.step_b, v, acc, c.step_max_speed_mm_s, c.step_max_accel_mm_s2)
+        negative = self.step_b < self.step_a  # v7: against the spring
+        a_max = c.step_max_accel_neg_mm_s2 if negative else c.step_max_accel_mm_s2
+        if acc > a_max:
+            reason = "STEP_MAX_ACCEL_NEG" if negative else "STEP_MAX_ACCEL"
+            self._emit(f"EVT CLAMP param=accel requested={acc:.4f} applied={a_max:.4f} reason={reason}")
+            acc = a_max
+        self._start_move(self.step_b, v, acc, c.step_max_speed_mm_s, a_max)
         self._set_state(MotionState.STEP_MOVING)
         self._emit(
             f"EVT STEP_START t_us={self.t_us} a={self.step_a:.4f} b={self.step_b:.4f} "
@@ -733,6 +761,7 @@ class RigSimulator:
         active = self.state not in (MotionState.DISABLED, MotionState.IDLE)
         self._halt()
         self.enabled = False
+        self._wall_released = True
         self._set_zero_valid(False)
         if active:
             self._emit("EVT STOPPING reason=ESTOP")
@@ -876,6 +905,17 @@ class RigSimulator:
         if self.enabled:
             # m_pos is relative to the motor zero; m_steps is the absolute step count.
             self.m_steps = self.step_offset + self._steps(self.m_pos)
+        elif self._wall_released and self.phys.wall_release_tau_s > 0 and self.cfg.home_offset_mm > 0:
+            # driver off: the spring pulls the wall onto its end stop (as on the rig). The
+            # firmware's step counter does not see this, so x_cmd (m_steps - step_offset) is frozen.
+            stop = self._steps(self.cfg.home_offset_mm)
+            self._wall_free += (stop - self.m_steps) * (1.0 - math.exp(-dt / self.phys.wall_release_tau_s))
+            move = int(self._wall_free)
+            self._wall_free -= move
+            if abs(stop - self.m_steps - move) <= self._steps(0.5):  # contact: the stop holds it there
+                move, self._wall_free = stop - self.m_steps, 0.0
+            self.m_steps += move
+            self.step_offset += move
         at_lim = self.zero_valid and abs(self._xcmd_mm()) >= self.cfg.travel_limit_mm - 1e-9
         if at_lim:
             self.flags |= int(Flag.AT_TRAVEL_LIMIT)

@@ -36,6 +36,8 @@ OMTP Code/
 ├── PROJECT_LOG.md            ← this file (tracking / hand-over)
 ├── CLAUDE.md                 ← short pointer for AI assistants → this file
 ├── README.md                 ← quick start for humans
+├── OMTP Digital Twin/        ← web digital twin for the grader (OMTP-WEBTWIN-REQ): OMTP_Digital_Twin.html
+│                               generated from src/ by build/; tests/ (golden vs the Python twin, Playwright)
 ├── docs/
 │   ├── reference/            ← original PDFs + render (read-only inputs)
 │   ├── PROTOCOL.md           ← serial protocol contract (firmware ⇄ host)
@@ -49,7 +51,8 @@ OMTP Code/
 │   ├── requirements.txt
 │   └── run_omtp.py           ← launches the UI
 ├── tools/                    ← build/check scripts (compile firmware via arduino-cli, run tests)
-└── data/runs/                ← default folder for exported CSV runs
+├── data/runs/                ← default folder for exported CSV runs (the paper's data from 2026-12-06 on)
+└── data/reference/           ← older runs kept for reference (2026-12-05_06_commissioning: 12-05, S2-S5 + a twin replay)
 ```
 
 ## 3. Fixed facts (hardware ↔ software contract)
@@ -65,6 +68,10 @@ OMTP Code/
   (the simulator holds a copy of the defaults only to impersonate a device).
 * Units: mm, s, Hz. Telemetry timestamps are ESP32 microseconds (one clock for x and x_cmd).
 * Serial: 921600 baud, line-based ASCII both ways. See `docs/PROTOCOL.md`.
+* Homing reference (user, 2026-12-05/06): with the driver disabled the spring pulls the wall onto an
+  end stop within ~5 s; the true centre is `HOME_OFFSET_MM` = 40 mm from it in −x (was 80; set 2026-12-06,
+  keeps clearance even in failure). Travel ±35 mm about that centre (clearance included). `omtp_cli.py home`
+  uses it (zero at the stop, two −40 mm moves with a re-zero between: the travel limit is ±70 mm).
 
 ## 4. Key design decisions (with reasons)
 
@@ -341,3 +348,113 @@ Run everything: `.\tools\build_firmware.ps1` and `.\tools\run_tests.ps1` (48 tes
   − d (r = e^-δ, d = 4Fc/k). Simulator check (m 0.5, k1 263, k2 349, c 0.15, Fc 0.17 N, same step):
   decrement ζ 0.035-0.092 depending on peaks vs true viscous 0.0043; fit 0.0039-0.0046 and Fc
   0.165-0.169 N. Damping dropdowns re-analyse the last step; choice remembered. 67 tests pass.
+* MICROSTEPS 8 -> 16 (user changed the TB6600 DIP switches): STEPS_PER_MM 80, 0.0125 mm/step; step
+  rate 36 kHz at MAX_SPEED, 80 kHz at STEP_MAX_SPEED (asserts: <= 200 kHz; sine segment 73 steps < 255).
+  test_config_from_items_and_derived now derives steps/mm from config.h. Flashed to COM6 and read back
+  (MICROSTEPS 16, STEPS_PER_MM 80). Motor zero must be set again after the reflash. 67 tests pass.
+* Scripted control (user: "make the host side easier to drive for yourself"): `omtp/rig.py` (Rig: connect
+  incl. UI settings and PC-mouse identification, status, cmd with OK/ERR, home, goto, step/sine/sweep/
+  ramp/free via the UI's experiment classes, CSV + table export, fast simulated time) and `omtp_cli.py`
+  (';'-separated plans, --json report, --port SIMULATOR, --sim-physics). Refuses motion without driver
+  + zero. Homing per the user's procedure; firmware 2.4.0 / **protocol 6** adds CFG `HOME_OFFSET_MM`
+  (80, config.h — a rig constant, so not hard-coded in Python). Simulator: after an explicit EN 0/ESTOP
+  the free wall slides onto its stop (step counter frozen); `output_pending()`. UI now remembers the
+  cart & model values and the sensor mouse (by name) — scripts use the same. 72 tests pass.
+
+### Session 8 — 2026-12-05 (digital twin, OMTP-TWIN-REQ Rev. 1.0)
+* User request: build the program in the "OMTP Digital Twin: Simulator Requirements" PDF so rig data can be
+  compared with simulation in the MSE 281 report. Built in priority order: all P1 and P2 items; P3 not done
+  except the cubic spring, ToF option and output-error fit. Reference: `docs/TWIN.md`; trace in
+  `docs/REQUIREMENTS_TRACE.md`.
+* Core `host/omtp/twin/` (numpy + scipy only): params (provenance, bench vs identified values, configs),
+  blocks (M0–M3 + `+block/-block`), solvers (own RK4, exact ZOH), plant (+ torque check), sensors (mouse
+  delay/bias/poll/quant, ToF, virtual accelerometer), replay, predict (emulator trajectory, re-analysed),
+  identify (free, step, FRF with CI, mass scaling, output error), frf (theory, pointwise, order note,
+  describing function solved in closed form, Fc from phase), compare, validate (cross-validation,
+  validation table, bookends), preflight, figures (matplotlib Agg), io (envelopes, selectors). CLI
+  `host/omtp_twin.py`; UI Twin tab `ui/twin_panel.py`; shared `omtp/filters.py` (UI's moving average and
+  Savitzky-Golay now use it).
+* Host additions: run tags (UI box, `tag`/`--tag`), `x_raw_mm` column (buffer stores x before the bias
+  correction), host provenance lines, `param.sensor_mode`, sweep segment table (start/settled/measurement
+  times + settled flag), ramp table times; `omtp/plan.py` (actions, shared with the twin); `omtp_cli.py`:
+  `--plan` session files with JSON Lines, `sim_load`, `--dry-run`, mandatory preflight (exit 4), exit codes.
+* Fixes found on the way: stick-slip stop now located inside the sub-step (ExactStepper and both twin
+  solvers; the old end-of-sub-step stop lengthened the period by up to ~0.2 %, enough to spoil mass-scaling
+  identification); scripted steps now wait ≥ 1.2 s at A before firing (the 1 s pre-window included the
+  move to A); fast simulator step-locked to the reader thread (`advance_synced`, deterministic, ~5x faster).
+* Spec issue: TW-A13's wording ("M2 only if M1 under-predicts") is inverted (M2 never exceeds M1);
+  implemented as larger of M1/M2, M2 near resonance once a measured sweep shows M1 over-predicting.
+* On the user's four real step runs: replay M1→M2 R² 0.59→0.93; free-decay fit Fc 0.122 ± 0.014 N, viscous
+  ζ 0.0059 ± 0.0006 (consistent with the step method); describing function reproduces the −36…−40° phase lag
+  at 4 Hz. Starting set `host/params/rig_estimate_20261205.json` (mass ASSUMED 0.5 kg; G0 biased by the
+  uncorrected mouse bias — see its notes). No firmware change in this session part. 87 tests pass.
+* 2026-12-06, first scripted session with the twin (S2/S3, PC mouse, firmware still 2.3.0 so `home offset=`):
+  S2 homed with 80 mm, which the user found too far (rig unplugged mid-sweep); S3 with `home offset=60`
+  (user trying 60 mm; HOME_OFFSET_MM in config.h still 80 until confirmed). 30 mm step: G0 0.52, fn 5.59 Hz,
+  step-tail Fc 0.25-0.29 N (about double 2026-12-05's 0.12 N), viscous zeta ~0.004. Sweep 4-7.5 Hz, 15 points
+  at 1.1 mm, all settled: peak only +9 dB at 5.5 Hz (vs ~+27 dB in the user's earlier sweep) and -74 deg below
+  resonance - consistent with the higher friction. Twin: step replay M2 R2 0.98-0.99; sweep with step-tail Fc
+  over-predicts sticking above resonance (4Fc/pi ~ k1*1.1 mm); output-error fit on the sweep (Fc 0.25 N,
+  c 0.48 N s/m) matches the peak within ~2 dB but falls off too fast above resonance -> single Coulomb Fc
+  does not fit both amplitudes; mass is still assumed 0.5 kg. Parameter set host/params/rig_20261206.json.
+  Open: EVT FAULT TRAJ_UNDERRUN at the start of both sweeps (sine step queue ran empty, latched) - check with
+  16 microsteps. Preflight now implements the TW-A13 evidence rule (params.evidence.measured_peak_ratio).
+* 2026-12-06 S4: user picked a 53 mm homing offset (`home offset=53`; config.h HOME_OFFSET_MM still 80 until
+  confirmed + reflash). 10 x step 0->30 mm (1000 mm/s, 15000 mm/s^2, record 7 s, back to 0 + 3 s between),
+  all completed; runs data/runs/omtp_step_20261206_021245.csv ... _021434.csv, tagged session=S4 (not analysed).
+* 2026-12-06 S5: `home offset=43 relax=5`, step 0->+35 mm at 15000 mm/s^2 (G 0.522, fn 5.56 Hz, PO 74 %) and
+  0->-35 mm at 10000 mm/s^2 (G 0.542, fn 5.61 Hz, PO 65 %); runs omtp_step_20261206_022505/022514 (session S5).
+* Clamps from the user's measurements (firmware 2.5.0 / **protocol 7**, compiled, NOT flashed yet):
+  TRAVEL_LIMIT_MM 70 -> 35, HOME_OFFSET_MM -> 40 (user's final choice of true centre), STEP_MAX_ACCEL_MM_S2
+  30000 -> 15000 (+x safe; TB6600 at 1.5 A is marginal for the NEMA 23, more current runs warm), new
+  STEP_MAX_ACCEL_NEG_MM_S2 = 10000 for steps toward -x (against the spring: skips at 15000), clamped with
+  EVT CLAMP reason=STEP_MAX_ACCEL_NEG; host (config, simulator, preflight, Step tab note) and PROTOCOL.md in
+  step. Fixed: protocol_defs.h still said protocol 5 after the v6 change (comment only had been edited).
+  88 tests pass. Until flashed, scripted homing needs `home offset=40`.
+* Firmware 2.5.0 / protocol 7 **flashed** 2026-12-06 and read back (travel 35, step accel 15000 / -x 10000,
+  HOME_OFFSET_MM 40, 16 microsteps). Added `docs/SCRIPTING.md`: the operator's handbook for scripted tests
+  (rig limits and facts, safety rules, workflow, omtp_cli reference, outputs, file locations, troubleshooting),
+  so another Claude instance can run tests; CLAUDE.md points to it.
+
+
+### Session 9 — 2026-12-06 (web digital twin for the grader, OMTP-WEBTWIN-REQ Rev. 1.0)
+* User request: the grader needs an easy-to-use UI version of the simulator, with a clear place in the folder
+  structure. Built `OMTP Code/OMTP Digital Twin/`: `OMTP_Digital_Twin.html` (one self-contained file,
+  1.35 MB, opens by double-click from file://, no network), generated by `build/build.py` from `src/`
+  (`model/` maths only: params, cart, solvers, actuator_stepper, actuator_dcmotor, sensors, frf, identify, sim;
+  `ui/`: plot (own canvas plots), anim, widgets, app, tour, tabs 1-5 + Equations).
+* Data: `build/pack_data.py` packs the 19 runs of data/runs (resampled, integer um, provenance) and
+  host/params/omtp_nominal.json, plus the Python twin's ladder (M0-M3 replay metrics), identification and
+  validation table. New parameter set `host/params/omtp_nominal.json` (S4 steps; mass 0.228 kg ESTIMATE from
+  parts; configs nominal / ±100 g / damper_on with assumed damper values; evidence from the S3 sweep).
+* One `Sim` class runs both the live animation (step per frame) and the plotted record, so they are identical.
+  DC motor and rotor model integrated with the cart (operator splitting at h <= 1/(50 f_max)).
+* Verification: `build/export_golden.py` (Python solvers.rk4 / frf golden vectors) + `tests/tests.html` +
+  `tests/run_browser_tests.py`: 57 checks ALL PASSED - JS RK4 = Python to ~1e-13, RK4 vs analytic 2.6e-9
+  over 10 s, FRFs 1e-16, pointwise exact, RC -3.0103 dB / -45 deg, replay M2 R2 within 0.0023 of Python on all
+  19 runs, 10 s record 27 ms, page interactive 0.3 s, no console errors or network requests. Screenshots of
+  every tab (light/dark) in `OMTP Digital Twin/tests/screenshots/`.
+* User review: belt idler moved to the cart's right-hand side (between the cart and the moving wall); the
+  Friction and Cart parameters sections are greyed out with the reason when the subsystem is the DC motor alone
+  or the sensor chain (they stay live when the DC motor drives the cart as the actuator).
+* Open: team names placeholder in the README/About; W-T8 on a real display (`--fps-seconds 60 --headed`);
+  manual `tests/UI_CHECKLIST.md` in Edge/Firefox; mass-scaling runs (tab 5 accepts the three fn values).
+* Before the paper's tests (user request): every pre-paper file was moved out of data/runs and data/twin into
+  `data/reference/2026-12-05_06_commissioning/` (runs/ = 18 steps + the S3 sweep and its table; twin/ = the S5
+  replay job), with a README listing each session. data/runs and data/twin are now empty (.gitkeep). The run
+  CSVs stay git-ignored (`data/reference/*/runs/*.csv` added to .gitignore). host/params unchanged
+  (omtp_nominal still points at the S4 file names). `pack_data.py --runs-dir DIR` packs another folder and
+  refuses an empty pack; the web page still embeds the commissioning runs until it is re-packed with the paper runs.
+
+## 2026-12-06/07 — paper tests P1, P2, P3 recorded
+
+Ran 18:52 to 00:37, one test at a time with a review of each plot (`data/handoff/2026-12-06_paper_tests/run_test.py`).
+100 accepted files are in `data/runs/` (index: `data/runs/INDEX.md`) and 27 rejected files are in the handoff folder's
+`discarded/`. P3 became damper 1+1 + 100 g (one magnet broke, and the magnets-only cart barely tracked); the
+magnets-only runs are kept as a partial extra configuration. Bookend f_d: P1 6.63 Hz, P2 5.53 Hz, P3 5.02 Hz, which
+confirms a moving mass of about 0.229 kg. Magnification depends on amplitude (friction). The deviations, issues
+and findings are in `data/handoff/2026-12-06_paper_tests/HANDBACK.md`. Not committed yet.
+
+**Clean-up (2026-12-07):** the hand-off folder `data/handoff/2026-12-06_paper_tests/` was deleted, including its
+plans, status and hand-back notes, helper scripts, review plots, logs and the 27 discarded CSVs. The run log moved to
+`data/runs/RUNLOG.md`. The 100 accepted CSVs in `data/runs/` are no longer git-ignored and go into the repository.

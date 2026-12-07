@@ -24,8 +24,8 @@ CONFIG_H = Path(__file__).resolve().parents[2] / "firmware" / "OMTP_Firmware" / 
 # Fallback mirror of config.h (used ONLY if config.h cannot be read).
 FIRMWARE_DEFAULTS: dict[str, str] = {
     "FW_NAME": "OMTP",
-    "FW_VERSION": "2.3.0",
-    "PROTOCOL_VERSION": "5",
+    "FW_VERSION": "2.5.0",
+    "PROTOCOL_VERSION": "7",
     "SENSOR_TYPE": "USB_MOUSE,VL6180X",
     "TOF_RANGE_SCALING": "2",
     "TOF_PERIOD_MS": "20",
@@ -34,16 +34,18 @@ FIRMWARE_DEFAULTS: dict[str, str] = {
     "TOF_GAIN": "1.0",
     "TOF_PHASE_DELAY_S": "0.012",
     "MOTOR_STEPS_PER_REV": "200",
-    "MICROSTEPS": "8",
+    "MICROSTEPS": "16",
     "MOTOR_MM_PER_REV": "40.0",
     "MOUSE_CPI": "800.0",
     "MOUSE_AXIS": "1",
     "SENSOR_DIRECTION": "1",
-    "TRAVEL_LIMIT_MM": "70.0",
+    "TRAVEL_LIMIT_MM": "35.0",
     "MAX_SPEED_MM_S": "450.0",
     "MAX_ACCEL_MM_S2": "8000.0",
     "STEP_MAX_SPEED_MM_S": "1000.0",
-    "STEP_MAX_ACCEL_MM_S2": "30000.0",
+    "STEP_MAX_ACCEL_MM_S2": "15000.0",
+    "STEP_MAX_ACCEL_NEG_MM_S2": "10000.0",
+    "HOME_OFFSET_MM": "40.0",
     "JOG_SPEED_MM_S": "20.0",
     "SAMPLE_RATE_HZ": "1000",
     "ENABLE_ACTIVE_LEVEL": "LOW",
@@ -83,7 +85,7 @@ def read_config_h(path: Path = CONFIG_H) -> dict[str, str]:
 class FirmwareConfig:
     fw_name: str = "OMTP"
     fw_version: str = "?"
-    protocol_version: int = 5
+    protocol_version: int = 7
     sensor_type: str = "USB_MOUSE,VL6180X"
     motor_steps_per_rev: int = 200
     microsteps: int = 8
@@ -97,6 +99,9 @@ class FirmwareConfig:
     # step-only ceilings (v5); 0 = not reported (older firmware): same as the MAX_ limits
     step_max_speed_mm_s: float = 0.0
     step_max_accel_mm_s2: float = 0.0
+    step_max_accel_neg_mm_s2: float = 0.0  # v7: step toward -x (against the spring); 0 = as step_max_accel
+    # homing reference (v6): end stop -> true centre distance in -x; 0 = not reported
+    home_offset_mm: float = 0.0
     jog_speed_mm_s: float = 20.0
     sample_rate_hz: int = 1000
     enable_active_level: str = "LOW"
@@ -168,6 +173,8 @@ class FirmwareConfig:
             self.step_max_speed_mm_s = self.max_speed_mm_s
         if not self.step_max_accel_mm_s2:
             self.step_max_accel_mm_s2 = self.max_accel_mm_s2
+        if not self.step_max_accel_neg_mm_s2:
+            self.step_max_accel_neg_mm_s2 = self.step_max_accel_mm_s2
         if not self.max_motor_rpm:
             self.max_motor_rpm = self.max_speed_mm_s / self.motor_mm_per_rev * 60.0
 

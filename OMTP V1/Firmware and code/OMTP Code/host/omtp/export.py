@@ -8,8 +8,13 @@ File layout (plain CSV, opens in Excel / pandas / MATLAB):
     # param.A_mm=0.0
     # cfg.MOTOR_MM_PER_REV=40.0          <- configuration in effect (FW-16 values)
     # result.zeta=0.0512                 <- analysis summary (if any)
-    t_s,t_rel_s,xcmd_mm,x_mm,enabled,state,flags,seq
+    # tag.config=nominal_nodamper        <- run tags (OMTP-TWIN-REQ TW-D1)
+    # host.git_commit=1ec41a2...         <- software provenance (TW-D3)
+    t_s,t_rel_s,xcmd_mm,x_mm,enabled,state,flags,seq[,x_raw_mm]
     ...
+
+x_raw_mm (TW-D2) is the mouse position before the host-side direction-bias
+correction and any filtering; it is written when it differs from x_mm.
 
 Lines starting with '#' are metadata; `load_run_csv` reads both back.
 """
@@ -53,14 +58,26 @@ def save_run_csv(
     params: dict | None = None,
     results: dict | None = None,
     notes: list[str] | None = None,
+    tags: dict | None = None,
 ) -> Path:
+    from .provenance import host_items
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    params = dict(params or {})
+    tags = {k: v for k, v in (tags or {}).items() if v is not None and v != ""}
+    if params.get("mass_kg") in (None, "") and tags.get("mass_kg") not in (None, ""):
+        params["mass_kg"] = tags["mass_kg"]  # TW-D1: the moving mass from the tags
+    with_raw = bool(run.x_raw is not None and len(run) and not np.array_equal(run.x_raw, run.x))
     with path.open("w", newline="", encoding="utf-8") as fh:
         fh.write("# OMTP run export\n")
         fh.write(f"# created={_dt.datetime.now().isoformat(timespec='seconds')}\n")
         fh.write(f"# kind={kind}\n")
-        for k, v in (params or {}).items():
+        for k, v in tags.items():
+            fh.write(f"# tag.{k}={_fmt(v)}\n")
+        for k, v in host_items().items():
+            fh.write(f"# host.{k}={v}\n")
+        for k, v in params.items():
             fh.write(f"# param.{k}={_fmt(v)}\n")
         if config is not None:
             for k, v in config.as_items().items():
@@ -70,21 +87,22 @@ def save_run_csv(
         for n in notes or []:
             fh.write(f"# note={_fmt(n)}\n")
         w = csv.writer(fh)
-        w.writerow(HEADER)
+        w.writerow(HEADER + (["x_raw_mm"] if with_raw else []))
         t0 = run.t[0] if len(run) else 0.0
         for i in range(len(run)):
-            w.writerow(
-                [
-                    f"{run.t[i]:.6f}",
-                    f"{run.t[i] - t0:.6f}",
-                    f"{run.xcmd[i]:.4f}",
-                    f"{run.x[i]:.4f}",
-                    int(run.en[i]),
-                    int(run.state[i]),
-                    int(run.flags[i]),
-                    int(run.seq[i]),
-                ]
-            )
+            row = [
+                f"{run.t[i]:.6f}",
+                f"{run.t[i] - t0:.6f}",
+                f"{run.xcmd[i]:.4f}",
+                f"{run.x[i]:.4f}",
+                int(run.en[i]),
+                int(run.state[i]),
+                int(run.flags[i]),
+                int(run.seq[i]),
+            ]
+            if with_raw:
+                row.append(f"{run.x_raw[i]:.4f}")
+            w.writerow(row)
     return path
 
 
@@ -103,6 +121,42 @@ def save_table_csv(path: str | Path, header: list[str], rows: list[list], meta: 
     return path
 
 
+def load_table_csv(path: str | Path) -> tuple[dict[str, str], list[dict]]:
+    """Read a table written by save_table_csv: (metadata, rows as dicts).
+    Numeric cells become floats; empty cells None; others stay strings."""
+    meta: dict[str, str] = {}
+    rows: list[dict] = []
+    header = None
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if line.startswith("#"):
+                body = line[1:].strip()
+                if "=" in body:
+                    k, v = body.split("=", 1)
+                    meta[k] = v
+                continue
+            if not line.strip():
+                continue
+            cells = next(csv.reader([line]))
+            if header is None:
+                header = cells
+                continue
+            row = {}
+            for k, v in zip(header, cells):
+                if v == "":
+                    row[k] = None
+                    continue
+                try:
+                    row[k] = float(v)
+                except ValueError:
+                    row[k] = v
+            rows.append(row)
+    if header is None:
+        raise ValueError(f"{path} is not an OMTP table export")
+    return meta, rows
+
+
 @dataclass
 class LoadedRun:
     run: Run
@@ -111,12 +165,16 @@ class LoadedRun:
     config: FirmwareConfig | None = None
     results: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    tags: dict[str, str] = field(default_factory=dict)
+    host: dict[str, str] = field(default_factory=dict)
+    has_raw: bool = False  # the file has an x_raw_mm column
+    path: str = ""
 
 
 def load_run_csv(path: str | Path) -> LoadedRun:
     path = Path(path)
     meta_cfg: dict[str, str] = {}
-    out = LoadedRun(run=Run.empty())
+    out = LoadedRun(run=Run.empty(), path=str(path))
     rows: list[list[float]] = []
     with path.open("r", encoding="utf-8") as fh:
         header = None
@@ -137,6 +195,10 @@ def load_run_csv(path: str | Path) -> LoadedRun:
                     out.results[k[7:]] = v
                 elif k == "note":
                     out.notes.append(v)
+                elif k.startswith("tag."):
+                    out.tags[k[4:]] = v
+                elif k.startswith("host."):
+                    out.host[k[5:]] = v
                 continue
             if header is None:
                 header = next(csv.reader([line]))
@@ -156,7 +218,9 @@ def load_run_csv(path: str | Path) -> LoadedRun:
         en=col("enabled").astype(np.int8),
         state=col("state").astype(np.int8),
         flags=col("flags").astype(np.int64),
+        x_raw=col("x_raw_mm") if "x_raw_mm" in idx else None,
     )
+    out.has_raw = "x_raw_mm" in idx
     if meta_cfg:
         out.config = FirmwareConfig.from_items(meta_cfg)
     return out

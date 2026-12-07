@@ -4,5 +4,7 @@ scipy>=1.10
 pyserial>=3.5
 PySide6>=6.5
 pyqtgraph>=0.13.3
+# digital twin report figures (omtp/twin/figures.py only; the twin core needs numpy + scipy)
+matplotlib>=3.7
 # tests
 pytest>=7

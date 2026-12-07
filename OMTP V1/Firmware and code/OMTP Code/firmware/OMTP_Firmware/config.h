@@ -27,7 +27,7 @@
 constexpr int MOTOR_STEPS_PER_REV = 200;
 
 // Microstep setting. MUST match the TB6600 DIP switches SW1-SW3.
-constexpr int MICROSTEPS = 8;
+constexpr int MICROSTEPS = 16;  // changed 2026-12-05 (was 8)
 
 // Wall travel per motor revolution: 20 teeth x 2 mm GT2 pitch.
 // Calibrate (Sec. 7): command a long move, measure, scale by measured/commanded.
@@ -50,7 +50,7 @@ constexpr int MOUSE_AXIS = 1;
 constexpr int SENSOR_DIRECTION = +1;
 
 // Wall travel limit about the motor zero (+/-). Raised after testing.
-constexpr float TRAVEL_LIMIT_MM = 70.0f;   // raised 2026-12-02 (was 50); hard stops at +/-75
+constexpr float TRAVEL_LIMIT_MM = 35.0f;   // 2026-12-06: measured about the true centre (after homing), clearance included
 
 // Wall speed limit. Raise toward ~450 mm/s once tested without skipped steps.
 constexpr float MAX_SPEED_MM_S = 450.0f;   // raised 2026-12-02 (was 300); concept's usable ~0.45 m/s
@@ -64,7 +64,17 @@ constexpr float MAX_ACCEL_MM_S2 = 8000.0f;  // raised 2026-12-02 (was 2000); mot
 // Lost steps at these values make the wall position wrong: check the wall returns to
 // its mark (Calibration 4) after trying a new speed / acceleration.
 constexpr float STEP_MAX_SPEED_MM_S = 1000.0f;   // added 2026-12-05 for trial and error
-constexpr float STEP_MAX_ACCEL_MM_S2 = 30000.0f;
+constexpr float STEP_MAX_ACCEL_MM_S2 = 15000.0f;  // 2026-12-06: safe toward +x (TB6600 at 1.5 A, NEMA 23)
+// Steps toward -x work against the spring: the motor skips steps at 15000 mm/s^2,
+// 10000 has headroom. Ceiling for a step whose end B is below its start A.
+constexpr float STEP_MAX_ACCEL_NEG_MM_S2 = 10000.0f;  // 2026-12-06
+
+// Homing reference (not used by the firmware itself; reported to the host, whose
+// scripted "home" uses it). With the driver disabled the spring pulls the wall onto
+// its end stop within ~5 s; the true centre is HOME_OFFSET_MM from that stop in the
+// -x direction. The host homes by: driver off, wait, driver on, zero at the stop,
+// move -HOME_OFFSET_MM in moves inside the travel limit (re-zeroing after each), zero.
+constexpr float HOME_OFFSET_MM = 40.0f;  // 2026-12-06: true centre chosen by the user (was 80; keeps clearance even in failure)
 
 // Speed used by the jog arrows.
 constexpr float JOG_SPEED_MM_S = 20.0f;

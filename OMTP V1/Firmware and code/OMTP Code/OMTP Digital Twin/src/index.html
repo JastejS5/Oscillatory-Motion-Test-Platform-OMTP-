@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMTP Digital Twin</title>
+<meta name="description" content="OMTP digital twin: cart, actuator, DC motor, virtual accelerometer, RC filter and friction models with the rig's own data (MSE 281).">
+<!-- build:css -->
+<link rel="stylesheet" href="styles.css">
+<!-- /build:css -->
+</head>
+<body>
+<noscript><div class="oldbrowser">The OMTP Digital Twin needs JavaScript. Supported browsers: current Chrome, Edge, Firefox and Safari.</div></noscript>
+<div id="app"><div class="oldbrowser" id="loading">Loading the OMTP Digital Twin…</div></div>
+<script>
+  /* W-R2: one line for very old browsers */
+  (function () {
+    var ok = typeof Float64Array !== 'undefined' && !!document.createElement('canvas').getContext && typeof Object.assign === 'function' &&
+             typeof requestAnimationFrame === 'function' && typeof Blob !== 'undefined';
+    if (!ok) { document.getElementById('app').innerHTML = '<div class="oldbrowser">This browser is too old for the OMTP Digital Twin. Supported browsers: current Chrome, Edge, Firefox and Safari.</div>'; window.OMTP_OLD = true; }
+  })();
+</script>
+<!-- build:js -->
+<script src="data/data.js"></script>
+<script src="model/params.js"></script>
+<script src="model/cart.js"></script>
+<script src="model/solvers.js"></script>
+<script src="model/actuator_stepper.js"></script>
+<script src="model/actuator_dcmotor.js"></script>
+<script src="model/sensors.js"></script>
+<script src="model/frf.js"></script>
+<script src="model/identify.js"></script>
+<script src="model/sim.js"></script>
+<script src="ui/widgets.js"></script>
+<script src="ui/plot.js"></script>
+<script src="ui/anim.js"></script>
+<script src="ui/tabs/tab1_unpowered.js"></script>
+<script src="ui/tabs/tab2_actuator.js"></script>
+<script src="ui/tabs/tab3_frequency.js"></script>
+<script src="ui/tabs/tab4_sensors.js"></script>
+<script src="ui/tabs/tab5_rigdata.js"></script>
+<script src="ui/tabs/tab6_equations.js"></script>
+<script src="ui/tour.js"></script>
+<script src="ui/app.js"></script>
+<!-- /build:js -->
+</body>
+</html>

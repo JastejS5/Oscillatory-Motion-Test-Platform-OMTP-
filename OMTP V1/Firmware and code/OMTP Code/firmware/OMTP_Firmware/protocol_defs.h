@@ -6,8 +6,9 @@
 #include <stdint.h>
 
 #define OMTP_FW_NAME "OMTP"
-#define OMTP_FW_VERSION "2.3.0"
-#define OMTP_PROTOCOL_VERSION 5  // v3: CHIRP; v4: SENSOR MOUSE|TOF (VL6180X); v5: START [speed] [accel]
+#define OMTP_FW_VERSION "2.5.0"
+#define OMTP_PROTOCOL_VERSION 7  // v3: CHIRP; v4: SENSOR MOUSE|TOF (VL6180X); v5: START [speed] [accel];
+                                 // v6: CFG HOME_OFFSET_MM; v7: CFG STEP_MAX_ACCEL_NEG_MM_S2
 
 // Motion state, reported in every telemetry record (FW-15).
 enum class MotionState : uint8_t {

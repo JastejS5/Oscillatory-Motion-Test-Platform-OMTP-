@@ -608,11 +608,15 @@ void cmdStart(const MotionCommand& c) {
     postLine("EVT CLAMP param=speed requested=%.4f applied=%.4f reason=STEP_MAX_SPEED", v, STEP_MAX_SPEED_MM_S);
     v = STEP_MAX_SPEED_MM_S;
   }
-  if (a > STEP_MAX_ACCEL_MM_S2) {
-    postLine("EVT CLAMP param=accel requested=%.4f applied=%.4f reason=STEP_MAX_ACCEL", a, STEP_MAX_ACCEL_MM_S2);
-    a = STEP_MAX_ACCEL_MM_S2;
+  // toward -x the motor works against the spring: a lower ceiling (v7)
+  const bool negative = s_stepB < s_stepA;
+  const float aMax = negative ? STEP_MAX_ACCEL_NEG_MM_S2 : STEP_MAX_ACCEL_MM_S2;
+  if (a > aMax) {
+    postLine("EVT CLAMP param=accel requested=%.4f applied=%.4f reason=%s", a, aMax,
+             negative ? "STEP_MAX_ACCEL_NEG" : "STEP_MAX_ACCEL");
+    a = aMax;
   }
-  if (!startMoveTo(s_stepB, v, a, STEP_MAX_SPEED_MM_S, STEP_MAX_ACCEL_MM_S2)) {
+  if (!startMoveTo(s_stepB, v, a, STEP_MAX_SPEED_MM_S, aMax)) {
     postLine("ERR START INTERNAL");
     return;
   }

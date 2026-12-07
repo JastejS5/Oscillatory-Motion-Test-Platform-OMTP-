@@ -182,11 +182,11 @@ def test_step_speed_and_accel_chosen_up_to_step_ceilings(harness):
     assert cfg.step_max_speed_mm_s > cfg.max_speed_mm_s and cfg.step_max_accel_mm_s2 > cfg.max_accel_mm_s2
     harness.prepare()
     for speed, accel, want_v, want_a in (
-        (800.0, 20000.0, 800.0, 20000.0),  # above the normal limits, inside the step ceilings
+        (800.0, 12000.0, 800.0, 12000.0),  # above the normal limits, inside the step ceilings
         (5000.0, 1e6, cfg.step_max_speed_mm_s, cfg.step_max_accel_mm_s2),  # clamped
         (None, None, cfg.max_speed_mm_s, cfg.max_accel_mm_s2),  # default
     ):
-        exp = StepExperiment(harness.link, 0.0, 40.0, mass_kg=M, speed_mm_s=speed, accel_mm_s2=accel,
+        exp = StepExperiment(harness.link, 0.0, 30.0, mass_kg=M, speed_mm_s=speed, accel_mm_s2=accel,
                              min_record_s=0.5, max_record_s=1.0)
         exp.start()
         harness.run_until(exp, 5.0)
@@ -241,6 +241,23 @@ def test_step_damping_log_decrement_and_friction_fit():
         assert exp.result.zeta == exp.result.zeta_po
     finally:
         h.close()
+
+
+def test_step_toward_minus_x_has_its_own_accel_ceiling(harness):
+    """v7: a step against the spring (B < A) is clamped to STEP_MAX_ACCEL_NEG_MM_S2."""
+    cfg = harness.link.config
+    assert cfg.step_max_accel_neg_mm_s2 < cfg.step_max_accel_mm_s2
+    harness.prepare()
+    exp = StepExperiment(harness.link, 0.0, -30.0, mass_kg=M, speed_mm_s=1000.0, accel_mm_s2=cfg.step_max_accel_mm_s2,
+                         min_record_s=0.5, max_record_s=1.0)
+    exp.start()
+    harness.run_until(exp, 5.0)
+    harness.advance(0.2, exp)
+    exp.fire()
+    msgs = harness.drain()
+    start = events(msgs, "STEP_START")[0]
+    assert float(start.fields["accel"]) == pytest.approx(cfg.step_max_accel_neg_mm_s2)
+    assert [e.fields["reason"] for e in events(msgs, "CLAMP")] == ["STEP_MAX_ACCEL_NEG"]
 
 
 def test_sine_experiment_auto(harness):
