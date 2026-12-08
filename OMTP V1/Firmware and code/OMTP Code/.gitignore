@@ -17,5 +17,4 @@ data/reference/*/runs/*.csv
 Thumbs.db
 desktop.ini
 
-# hand-off folders between Claude chat and Claude Code (local only)
 data/handoff/
