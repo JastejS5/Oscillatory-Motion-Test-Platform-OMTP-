@@ -1,0 +1,43 @@
+{
+ "job_id": "predict_20261206_010708_47f2c0",
+ "schema": "omtp.twin/1",
+ "command": "predict",
+ "created": "2026-12-06T01:07:08",
+ "host_version": "1.0.0",
+ "git_commit": "92cfa852521681e02a044671f22af30831620a2c",
+ "git_dirty": "0",
+ "python": "3.14.10",
+ "numpy": "2.5.5",
+ "scipy": "1.18.1",
+ "inputs": [],
+ "params": {
+  "name": "rig_estimate_20261205",
+  "sha256": "edf8f6349d3e30a4a5912b9acf2029440ee890f249138efc747b7b2337f71d34",
+  "path": "C:\\Users\\jaste\\OneDrive\\Desktop\\Oscillatory-Motion-Test-Platform-OMTP-\\OMTP V1\\Firmware and code\\OMTP Code\\host\\params\\rig_estimate_20261205.json"
+ },
+ "levels": {
+  "M2": {
+   "level": "M2",
+   "parameter_basis": "value",
+   "friction": true,
+   "smooth": false,
+   "hidden_mass": true,
+   "cubic": false,
+   "torque": false,
+   "delay": false,
+   "quant": false,
+   "poll": false,
+   "bias": false,
+   "tof": false,
+   "accel": false
+  }
+ },
+ "solver": "auto",
+ "seed": 1,
+ "action": "free x0=5 duration=6",
+ "tags": {
+  "source": "twin"
+ },
+ "config": {},
+ "sensor_mode": "esp"
+}
