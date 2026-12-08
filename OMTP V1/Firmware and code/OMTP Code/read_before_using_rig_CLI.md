@@ -1,4 +1,4 @@
-# OMTP Code — notes for AI assistants
+# OMTP Code
 
 **Read `PROJECT_LOG.md` first.** It is the tracking file: what exists, key design decisions
 and why, verified status, open items, and a dated session history. Append to its session
